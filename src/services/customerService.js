@@ -28,9 +28,10 @@ export async function updateCustomer(id,data,companyId){
   if(!id)throw new Error("Customer is required.");
   requireCompany(companyId);
   const payload=Object.fromEntries(EDITABLE_CUSTOMER_FIELDS.filter(key=>Object.prototype.hasOwnProperty.call(data,key)).map(key=>[key,key==="gstin"?String(data[key]||"").trim().toUpperCase():data[key]]));
-  const {data:updated,error}=await supabase.from("customers").update(payload).eq("id",id).eq("company_id",companyId).select("id").maybeSingle();
+  const {data:updated,error}=await supabase.rpc("update_party_with_ledger",{p_company_id:companyId,p_party_role:"customer",p_party_id:id,p_payload:payload});
   if(error)throw error;
   if(!updated)throw new Error("Customer not found in the selected company. No changes were made.");
+  return updated;
 }
 export async function deactivateCustomer(id,companyId){
   if(!id)throw new Error("Customer is required.");
