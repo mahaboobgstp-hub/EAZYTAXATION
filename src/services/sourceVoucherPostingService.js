@@ -138,7 +138,17 @@ export async function postBankStatementLine(companyId, line) {
   const lines = isReceipt
     ? [{ ledger_id: bank.ledger_id, debit: amount, credit: 0, narration: "Bank receipt" }, { ledger_id: line.ledger_id, debit: 0, credit: amount, narration: line.narration || "Receipt counterpart" }]
     : [{ ledger_id: line.ledger_id, debit: amount, credit: 0, narration: line.narration || "Payment counterpart" }, { ledger_id: bank.ledger_id, debit: 0, credit: amount, narration: "Bank payment" }];
-  const voucherId = await postVoucher({ companyId, module: "Bank", sourceId: line.id, type: isReceipt ? "Receipt" : "Payment", date: line.statement_date, ref: line.reference_number, narration: line.narration, lines });
+  let voucherId;
+  try {
+    voucherId = await postVoucher({ companyId, module: "Bank", sourceId: line.id, type: isReceipt ? "Receipt" : "Payment", date: line.statement_date, ref: line.reference_number, narration: line.narration, lines });
+  } catch (postingError) {
+    // Concurrent retry may win the unique source-voucher race. Recover by fetching
+    // the committed voucher and still retry the statement-line match update below.
+    const { data: existing, error: recoveryError } = await supabase.from("accounting_vouchers")
+      .select("id").eq("company_id", companyId).eq("source_module", "Bank").eq("source_record_id", line.id).maybeSingle();
+    if (recoveryError || !existing?.id) throw postingError;
+    voucherId = existing.id;
+  }
   const { error: updateError } = await supabase.from("bank_statement_lines").update({ matched_voucher_id: voucherId, match_status: "Matched", matched_at: new Date().toISOString(), classification_status: "Posted" }).eq("company_id", companyId).eq("id", line.id);
   if (updateError) throw updateError;
   return voucherId;
