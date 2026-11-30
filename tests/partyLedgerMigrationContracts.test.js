@@ -11,6 +11,7 @@ const rangeConfigSql=await readFile(migrations+"20261130000800_party_ledger_rang
 const repairSql=await readFile(migrations+"20261130000400_party_ledger_link_repair.sql","utf8");
 const postingService=await readFile("src/services/sourceVoucherPostingService.js","utf8");
 const bulkImport=await readFile("src/components/BulkTransactionImport.jsx","utf8");
+const gstTriggerSql=await readFile(migrations+"20261130000900_party_gstin_uniqueness_triggers.sql","utf8");
 
 test("ledger ranges are company and role scoped, constrained and lock protected",()=>{
  assert.match(rangeSql,/primary key\s*\(company_id,party_role\)/i);
@@ -66,4 +67,12 @@ test("party imports validate tax IDs and use party ledger creation services",()=
  assert.match(bulkImport,/createCustomer\(record,currentCompanyId\)/);
  assert.match(bulkImport,/createVendor\(record,currentCompanyId\)/);
  assert.doesNotMatch(bulkImport,/supabase\.from\(table\)\.insert\(records\)/);
+});
+
+test("database GSTIN triggers enforce role-scoped uniqueness with concurrency locks",()=>{
+ assert.match(gstTriggerSql,/enforce_customer_gstin_unique/);
+ assert.match(gstTriggerSql,/enforce_supplier_gstin_unique/);
+ assert.match(gstTriggerSql,/pg_advisory_xact_lock/);
+ assert.match(gstTriggerSql,/customers_gstin_unique_role/);
+ assert.match(gstTriggerSql,/vendors_gstin_unique_role/);
 });
