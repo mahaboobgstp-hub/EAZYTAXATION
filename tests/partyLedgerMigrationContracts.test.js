@@ -39,7 +39,7 @@ test("existing party backfill skips linked records and guards ledger code capaci
  assert.match(backfillSql,/ledger_id is null/i);
  assert.match(backfillSql,/ledger code range exhausted/i);
  assert.match(backfillSql,/Ambiguous existing .*ledgers/i);
- assert.match(backfillSql,/opening balance mismatch/i);
+ assert.match(backfillSql,/ledger balance mismatch/i);
 });
 
 test("range configuration RPC validates and logs renumbering",()=>{
