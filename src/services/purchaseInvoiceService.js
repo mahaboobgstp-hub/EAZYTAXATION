@@ -4,8 +4,11 @@ import { postPurchaseInvoice } from "./sourceVoucherPostingService";
 const scoped = (query, companyId) => companyId ? query.eq("company_id", companyId) : query;
 
 export async function getVendorsForDropdown(companyId) {
-  let query = supabase.from("vendors").select("id,vendor_name,state,address,gstin,company_id").order("vendor_name");
-  const { data, error } = await scoped(query, companyId);
+  if (!companyId) throw new Error("Please select a Current Company.");
+  const { data, error } = await supabase.from("vendors")
+    .select("id,vendor_name,state,address,gstin,company_id")
+    .eq("company_id", companyId)
+    .order("vendor_name");
   if (error) throw error;
   return data || [];
 }
