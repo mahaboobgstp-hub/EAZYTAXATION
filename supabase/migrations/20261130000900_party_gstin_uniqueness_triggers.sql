@@ -1,6 +1,6 @@
 -- Enforce role-scoped GSTIN uniqueness at the database boundary while allowing legacy duplicate rows to remain untouched.
 create or replace function public.enforce_customer_gstin_unique()
-returns trigger language plpgsql set search_path=public as $$
+returns trigger language plpgsql security definer set search_path=public as $
 declare v_gstin text;
 begin
  v_gstin:=nullif(upper(regexp_replace(coalesce(new.gstin,''),'[^A-Za-z0-9]','','g')),'');
