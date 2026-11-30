@@ -721,7 +721,8 @@ setCompanyDetails(
 );
 const customer =
 await getCustomerById(
-  invoice.customer_id
+  invoice.customer_id,
+  invoice.company_id
 );
 
 setCustomerDetails(
