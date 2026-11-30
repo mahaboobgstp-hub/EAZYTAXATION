@@ -252,26 +252,15 @@ export default function SalesWorkspace({ kind }) {
               <button onClick={() => { view(row); setOpenActionMenuId(null); }}>Preview</button>
               <button onClick={() => { setOpenActionMenuId(null); navigate("/app/sales", { state: { editInvoiceId: row.id } }); }}>Edit</button>
               <button onClick={() => shareInvoice(row)}>Share</button>
-              <button onClick={() => { printInvoice(row); setOpenActionMenuId(null); }}>Download PDF / Print</button>
+              <button onClick={() => { printInvoice(row); setOpenActionMenuId(null); }}>Download PDF</button>
+              {!row.accounting_voucher_id && <button onClick={async () => { setOpenActionMenuId(null); try { setMessage("Posting sales invoice..."); await postSalesInvoice(currentCompanyId, row); setMessage("Sales invoice posted to General Ledger."); await load(); } catch (error) { setMessage("Posting failed: " + error.message); } }}>Post to Ledger</button>}
               <button className="sw-action-delete" onClick={() => { setDeleteConfirmationRow(row); setOpenActionMenuId(null); }}>Delete</button>
             </div>}
           </div> : <>
             <button onClick={() => view(row)}>View</button>
             {kind !== "register" && <button className="sw-delete" onClick={() => deleteRow(row)}>Delete</button>}
           </>}
-          {kind === "register" && !row.accounting_voucher_id && (
-            <button onClick={async () => {
-              try {
-                setMessage("Posting sales invoice...");
-                await postSalesInvoice(currentCompanyId, row);
-                setMessage("Sales invoice posted to General Ledger.");
-                await load();
-              } catch (error) {
-                setMessage("Posting failed: " + error.message);
-              }
-            }}>Post</button>
-          )}
-          {kind === "register" && <button onClick={() => printInvoice(row)}>Print</button>}
+
         </div></td>
         </tr>;
       })}</tbody></table></div>}
