@@ -1,3 +1,8 @@
+alter table public.party_ledger_code_reassignments enable row level security;
+drop policy if exists party_ledger_code_reassignments_owner_insert on public.party_ledger_code_reassignments;
+create policy party_ledger_code_reassignments_owner_insert on public.party_ledger_code_reassignments for insert to authenticated with check (exists(select 1 from public.companies c where c.id=company_id and c.owner_user_id=auth.uid()));
+grant insert on public.party_ledger_code_reassignments to authenticated;
+
 -- Transactional configurable range change with safe renumbering of linked party ledgers.
 create or replace function public.configure_party_ledger_code_ranges(
  p_company_id uuid,p_customer_start bigint,p_customer_end bigint,p_supplier_start bigint,p_supplier_end bigint
