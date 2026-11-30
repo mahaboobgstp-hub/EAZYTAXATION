@@ -94,3 +94,21 @@
 .chart-footnote{font-size:10px;color:#94a3b8;margin-top:10px}
 
 .ac-validation-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:10px;margin-top:14px}.ac-validation-grid>div{border:1px solid #e2e8f0;border-radius:9px;padding:10px;background:#f8fafc;display:flex;flex-direction:column;gap:5px}.ac-validation-grid span{font-size:11px;color:#64748b}.ac-validation-grid strong{font-size:18px;color:#172b48}.validation-ok{color:#177443;font-weight:600;font-size:13px}.validation-error{color:#b42318;font-weight:600;font-size:13px}.ac-bulk-post{margin:12px 0}.ac-bulk-post button{padding:10px 14px;border-radius:8px;border:0;background:#145ce5;color:white;font-weight:700}.ac-bulk-post button:disabled{opacity:.45}
+
+/* Chart of Accounts tree controls: restore the clean, text-like tree styling */
+.accounting-workspace .coa-tree-toggle,
+.accounting-workspace .coa-ledger-link{
+  appearance:none!important;-webkit-appearance:none!important;
+  border:0!important;outline:none!important;box-shadow:none!important;
+  background:transparent!important;border-radius:0!important;
+  padding:0!important;margin:0!important;
+  color:inherit!important;font-family:inherit!important;font-weight:inherit!important;
+  line-height:1.45!important;text-align:left!important;white-space:normal!important;
+}
+.accounting-workspace .coa-tree-toggle{display:inline-flex!important;align-items:center!important;gap:8px!important;cursor:pointer!important;color:#334155!important;}
+.accounting-workspace .coa-tree-toggle strong{font-size:12px!important;font-weight:700!important;color:#334155!important;}
+.accounting-workspace .coa-ledger-link{display:inline-flex!important;align-items:center!important;gap:7px!important;cursor:pointer!important;color:#526176!important;font-size:12px!important;}
+.accounting-workspace .coa-tree-toggle:hover,.accounting-workspace .coa-ledger-link:hover{background:transparent!important;color:#4f36c8!important;text-decoration:none!important;}
+.accounting-workspace .coa-tree-toggle:focus-visible,.accounting-workspace .coa-ledger-link:focus-visible{outline:2px solid #7c8fb5!important;outline-offset:3px!important;border-radius:3px!important;}
+.accounting-workspace .coa-folder{display:inline-block!important;color:#e6a22d!important;font-size:15px!important;line-height:1!important;}
+.accounting-workspace .coa-table tbody td{vertical-align:middle!important;}
