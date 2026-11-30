@@ -81,7 +81,7 @@ test("database GSTIN triggers enforce role-scoped uniqueness with concurrency lo
 
 test("legacy duplicate GSTIN audit remains read-only and role scoped",()=>{
  assert.match(gstAuditSql,/audit_party_gstin_duplicates/);
- assert.match(gstAuditSql,/having count\(\)>1/);
+ assert.match(gstAuditSql,/having count\(\*\)>1/);
  assert.match(gstAuditSql,/Company access denied/);
  assert.match(gstAuditUi,/Read-only review/);
  assert.match(gstAuditUi,/not automatically deleted or merged/);
