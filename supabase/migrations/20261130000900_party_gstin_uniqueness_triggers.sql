@@ -16,7 +16,7 @@ drop trigger if exists customers_gstin_unique_role on public.customers;
 create trigger customers_gstin_unique_role before insert or update of gstin,company_id on public.customers for each row execute function public.enforce_customer_gstin_unique();
 
 create or replace function public.enforce_supplier_gstin_unique()
-returns trigger language plpgsql set search_path=public as $$
+returns trigger language plpgsql security definer set search_path=public as $
 declare v_gstin text;
 begin
  v_gstin:=nullif(upper(regexp_replace(coalesce(new.gstin,''),'[^A-Za-z0-9]','','g')),'');
