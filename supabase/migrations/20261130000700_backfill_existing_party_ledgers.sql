@@ -1,7 +1,7 @@
 -- Backfill reciprocal party ledgers for existing parties in accounting-enabled companies.
 -- Idempotent; skips parties already linked. Preserves party/ledger IDs, vouchers and balances.
 do $$
-declare c record; p record; v_group uuid; v_ledger_id uuid; v_code bigint; v_start bigint; v_end bigint;
+declare c record; p record; v_group uuid; v_ledger_id uuid; v_code bigint; v_start bigint; v_end bigint; v_match_count integer; v_match_id uuid;
 begin
  for c in select id from public.companies where accounting_enabled=true order by id loop
   perform pg_advisory_xact_lock(hashtext(c.id::text||':party_master'));
@@ -14,9 +14,16 @@ begin
    v_code:=v_code+1;
    if v_code>v_end then raise exception 'Customer ledger code range exhausted for company %',c.id; end if;
    if exists(select 1 from public.chart_of_accounts where company_id=c.id and ledger_code=v_code::text) then raise exception 'Customer ledger code collision % for company %',v_code,c.id; end if;
-   insert into public.chart_of_accounts(company_id,ledger_name,ledger_code,group_id,opening_balance,opening_balance_type,party_type,linked_party_id,gst_applicable,gstin,description,is_active)
-   values(c.id,p.customer_name,v_code::text,v_group,coalesce(p.opening_balance,0),coalesce(p.opening_balance_type,'Debit'),'Customer',p.id,coalesce(p.gst_registered,false),p.gstin,'Backfilled party ledger',true)
-   returning id into v_ledger_id;
+   select count(*) into v_match_count from public.chart_of_accounts coa where coa.company_id=c.id and coa.is_active=true and coa.linked_party_id is null and coa.party_type in ('Customer','Other') and (lower(trim(coa.ledger_name))=lower(trim(p.customer_name)) or (nullif(trim(p.gstin),'') is not null and upper(trim(coa.gstin))=upper(trim(p.gstin))));
+   if v_match_count>1 then raise exception 'Ambiguous existing customer ledgers for party %. Manual review required.',p.id; end if;
+   if v_match_count=1 then
+    select id into v_ledger_id from public.chart_of_accounts coa where coa.company_id=c.id and coa.is_active=true and coa.linked_party_id is null and coa.party_type in ('Customer','Other') and (lower(trim(coa.ledger_name))=lower(trim(p.customer_name)) or (nullif(trim(p.gstin),'') is not null and upper(trim(coa.gstin))=upper(trim(p.gstin)))) limit 1;
+    update public.chart_of_accounts set ledger_name=p.customer_name,ledger_code=v_code::text,group_id=v_group,party_type='Customer',linked_party_id=p.id,gst_applicable=coalesce(p.gst_registered,false),gstin=p.gstin where company_id=c.id and id=v_ledger_id;
+   else
+    insert into public.chart_of_accounts(company_id,ledger_name,ledger_code,group_id,opening_balance,opening_balance_type,party_type,linked_party_id,gst_applicable,gstin,description,is_active)
+    values(c.id,p.customer_name,v_code::text,v_group,coalesce(p.opening_balance,0),coalesce(p.opening_balance_type,'Debit'),'Customer',p.id,coalesce(p.gst_registered,false),p.gstin,'Backfilled party ledger',true)
+    returning id into v_ledger_id;
+   end if;
    update public.customers set ledger_id=v_ledger_id,ledger_code=v_code::text where id=p.id and company_id=c.id;
   end loop;
   select id into v_group from public.account_groups where company_id=c.id and lower(group_name)='sundry creditors' and account_nature='Liability' and is_active=true limit 1;
@@ -28,9 +35,16 @@ begin
    v_code:=v_code+1;
    if v_code>v_end then raise exception 'Supplier ledger code range exhausted for company %',c.id; end if;
    if exists(select 1 from public.chart_of_accounts where company_id=c.id and ledger_code=v_code::text) then raise exception 'Supplier ledger code collision % for company %',v_code,c.id; end if;
-   insert into public.chart_of_accounts(company_id,ledger_name,ledger_code,group_id,opening_balance,opening_balance_type,party_type,linked_party_id,gst_applicable,gstin,description,is_active)
-   values(c.id,p.vendor_name,v_code::text,v_group,coalesce(p.opening_balance,0),coalesce(p.opening_balance_type,'Credit'),'Supplier',p.id,coalesce(p.gst_registered,false),p.gstin,'Backfilled party ledger',true)
-   returning id into v_ledger_id;
+   select count(*) into v_match_count from public.chart_of_accounts coa where coa.company_id=c.id and coa.is_active=true and coa.linked_party_id is null and coa.party_type in ('Supplier','Other') and (lower(trim(coa.ledger_name))=lower(trim(p.vendor_name)) or (nullif(trim(p.gstin),'') is not null and upper(trim(coa.gstin))=upper(trim(p.gstin))));
+   if v_match_count>1 then raise exception 'Ambiguous existing supplier ledgers for party %. Manual review required.',p.id; end if;
+   if v_match_count=1 then
+    select id into v_ledger_id from public.chart_of_accounts coa where coa.company_id=c.id and coa.is_active=true and coa.linked_party_id is null and coa.party_type in ('Supplier','Other') and (lower(trim(coa.ledger_name))=lower(trim(p.vendor_name)) or (nullif(trim(p.gstin),'') is not null and upper(trim(coa.gstin))=upper(trim(p.gstin)))) limit 1;
+    update public.chart_of_accounts set ledger_name=p.vendor_name,ledger_code=v_code::text,group_id=v_group,party_type='Supplier',linked_party_id=p.id,gst_applicable=coalesce(p.gst_registered,false),gstin=p.gstin where company_id=c.id and id=v_ledger_id;
+   else
+    insert into public.chart_of_accounts(company_id,ledger_name,ledger_code,group_id,opening_balance,opening_balance_type,party_type,linked_party_id,gst_applicable,gstin,description,is_active)
+    values(c.id,p.vendor_name,v_code::text,v_group,coalesce(p.opening_balance,0),coalesce(p.opening_balance_type,'Credit'),'Supplier',p.id,coalesce(p.gst_registered,false),p.gstin,'Backfilled party ledger',true)
+    returning id into v_ledger_id;
+   end if;
    update public.vendors set ledger_id=v_ledger_id,ledger_code=v_code::text where id=p.id and company_id=c.id;
   end loop;
  end loop;
