@@ -3,6 +3,9 @@ import "../css/BulkTransactionImport.css";
 import { useCompany } from "../context/CompanyContext";
 import { supabase } from "../supabase/supabaseClient";
 import { importSalesCsvRows, importPurchaseCsvRows, importExpenseCsvRows } from "../services/bulkInvoiceImportService";
+import { createCustomer } from "../services/customerService";
+import { createVendor } from "../services/vendorService";
+import { validatePartyTaxIds } from "../utils/gstinValidation";
 
 
 const TEMPLATES = {
@@ -344,8 +347,7 @@ export default function BulkTransactionImport({ kind, onImported }) {
       const name = obj[kind==="customers"?"customer_name":"vendor_name"] || obj.customer_name || obj.vendor_name;
       if (!name) problems.push(`Row ${idx+2}: ${nameHeader} is required.`);
       if (obj.mobile && !/^\+?[0-9\s-]{7,15}$/.test(obj.mobile)) problems.push(`Row ${idx+2}: Mobile format looks invalid.`);
-      if (obj.gstin && !/^[0-9A-Z]{15}$/i.test(obj.gstin)) problems.push(`Row ${idx+2}: GSTIN must be 15 characters.`);
-      if (obj.pan && !/^[0-9A-Z]{10}$/i.test(obj.pan)) problems.push(`Row ${idx+2}: PAN must be 10 characters.`);
+      if (obj.gstin || obj.pan) { const taxIds=validatePartyTaxIds(obj.gstin,obj.pan); if(!taxIds.valid) problems.push(`Row ${idx+2}: ${taxIds.reason}`); else { obj.gstin=taxIds.gstin; obj.pan=taxIds.pan; } }
       obj.is_active = obj.is_active ?? true;
       obj.shipping_same_as_billing = obj.shipping_same_as_billing ?? true;
       obj.gst_registered = obj.gst_registered ?? Boolean(obj.gstin);
@@ -386,16 +388,19 @@ export default function BulkTransactionImport({ kind, onImported }) {
     });
     if (problems.length) { setNotice(problems.slice(0,8).join(" | ")+(problems.length>8?` (and ${problems.length-8} more)`:"")); return; }
     if (!records.length) { setNotice("No usable data rows found."); return; }
-    const table=kind==="customers"?"customers":"vendors";
     try {
-      const {error}=await supabase.from(table).insert(records);
-      if(error) throw error;
-      setNotice(`Successfully imported ${records.length} ${kind} into the selected company.`);
+      let imported=0;
+      for (const record of records) {
+        if(kind==="customers") await createCustomer(record,currentCompanyId);
+        else await createVendor(record,currentCompanyId);
+        imported++;
+      }
+      setNotice(`Successfully imported ${imported} ${kind} into the selected company. Each party has been created with its ledger link.`);
       onImported?.();
       setRows([]);
       setFile(null);
       if(inputRef.current) inputRef.current.value="";
-    } catch(error) { setNotice(`Import failed: ${error.message||"Unknown database error"}`); }
+    } catch(error) { setNotice(`Import stopped after ${typeof imported!=="undefined"?imported:0} records. ${error.message||"Unknown database error"}`); onImported?.(); }
   }
 
   return (
