@@ -7,6 +7,7 @@ begin
   perform pg_advisory_xact_lock(hashtext(c.id::text||':party_master'));
   select id into v_group from public.account_groups where company_id=c.id and lower(group_name)='sundry debtors' and account_nature='Asset' and is_active=true limit 1;
   if v_group is null and exists(select 1 from public.customers where company_id=c.id and ledger_id is null) then raise exception 'Sundry Debtors group missing for company %',c.id; end if;
+  if v_group is not null and not exists(select 1 from public.account_groups debtor join public.account_groups parent on parent.company_id=debtor.company_id and parent.id=debtor.parent_group_id where debtor.company_id=c.id and debtor.id=v_group and debtor.account_nature='Asset' and parent.account_nature='Asset' and parent.parent_group_id is null and debtor.is_active=true and parent.is_active=true) then raise exception 'Sundry Debtors group hierarchy invalid for company %',c.id; end if;
   select range_start,range_end into v_start,v_end from public.party_ledger_code_settings where company_id=c.id and party_role='customer';
   v_start:=coalesce(v_start,110001);v_end:=coalesce(v_end,119999);
   select coalesce(max(ledger_code::bigint),v_start-1) into v_code from public.chart_of_accounts where company_id=c.id and ledger_code ~ '^[0-9]+$' and ledger_code::bigint between v_start and v_end;
@@ -29,6 +30,7 @@ begin
   end loop;
   select id into v_group from public.account_groups where company_id=c.id and lower(group_name)='sundry creditors' and account_nature='Liability' and is_active=true limit 1;
   if v_group is null and exists(select 1 from public.vendors where company_id=c.id and ledger_id is null) then raise exception 'Sundry Creditors group missing for company %',c.id; end if;
+  if v_group is not null and not exists(select 1 from public.account_groups creditor join public.account_groups parent on parent.company_id=creditor.company_id and parent.id=creditor.parent_group_id where creditor.company_id=c.id and creditor.id=v_group and creditor.account_nature='Liability' and parent.account_nature='Liability' and parent.parent_group_id is null and creditor.is_active=true and parent.is_active=true) then raise exception 'Sundry Creditors group hierarchy invalid for company %',c.id; end if;
   select range_start,range_end into v_start,v_end from public.party_ledger_code_settings where company_id=c.id and party_role='supplier';
   v_start:=coalesce(v_start,210001);v_end:=coalesce(v_end,219999);
   select coalesce(max(ledger_code::bigint),v_start-1) into v_code from public.chart_of_accounts where company_id=c.id and ledger_code ~ '^[0-9]+$' and ledger_code::bigint between v_start and v_end;
