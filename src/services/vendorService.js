@@ -11,7 +11,7 @@ const VENDOR_FIELDS = [
   "shipping_address_line1","shipping_address_line2","shipping_city","shipping_state","shipping_pin",
   "shipping_country","contact_person","designation","mobile","alternate_mobile","email","website",
   "bank_account_holder","bank_name","bank_account_number","bank_ifsc","bank_branch","bank_account_type",
-  "msme_udyam_number","vendor_category","remarks","address","state","is_active"
+  "main_group_id","intermediate_group_id","subgroup_id","msme_udyam_number","vendor_category","remarks","address","state","is_active"
 ];
 const EDITABLE_VENDOR_FIELDS = VENDOR_FIELDS.filter(key => !["opening_balance","opening_balance_type"].includes(key));
 
