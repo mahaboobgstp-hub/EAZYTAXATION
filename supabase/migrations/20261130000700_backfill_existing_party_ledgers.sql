@@ -18,6 +18,7 @@ begin
    if v_match_count>1 then raise exception 'Ambiguous existing customer ledgers for party %. Manual review required.',p.id; end if;
    if v_match_count=1 then
     select id into v_ledger_id from public.chart_of_accounts coa where coa.company_id=c.id and coa.is_active=true and coa.linked_party_id is null and coa.party_type in ('Customer','Other') and (lower(trim(coa.ledger_name))=lower(trim(p.customer_name)) or (nullif(trim(p.gstin),'') is not null and upper(trim(coa.gstin))=upper(trim(p.gstin)))) limit 1;
+    if exists(select 1 from public.chart_of_accounts coa where coa.id=v_ledger_id and (round(coalesce(coa.opening_balance,0),2)<>round(coalesce(p.opening_balance,0),2) or coalesce(coa.opening_balance_type,'Debit')<>coalesce(p.opening_balance_type,'Debit'))) then raise exception 'Existing customer ledger balance mismatch for party %. Manual review required.',p.id; end if;
     update public.chart_of_accounts set ledger_name=p.customer_name,ledger_code=v_code::text,group_id=v_group,party_type='Customer',linked_party_id=p.id,gst_applicable=coalesce(p.gst_registered,false),gstin=p.gstin where company_id=c.id and id=v_ledger_id;
    else
     insert into public.chart_of_accounts(company_id,ledger_name,ledger_code,group_id,opening_balance,opening_balance_type,party_type,linked_party_id,gst_applicable,gstin,description,is_active)
@@ -39,6 +40,7 @@ begin
    if v_match_count>1 then raise exception 'Ambiguous existing supplier ledgers for party %. Manual review required.',p.id; end if;
    if v_match_count=1 then
     select id into v_ledger_id from public.chart_of_accounts coa where coa.company_id=c.id and coa.is_active=true and coa.linked_party_id is null and coa.party_type in ('Supplier','Other') and (lower(trim(coa.ledger_name))=lower(trim(p.vendor_name)) or (nullif(trim(p.gstin),'') is not null and upper(trim(coa.gstin))=upper(trim(p.gstin)))) limit 1;
+    if exists(select 1 from public.chart_of_accounts coa where coa.id=v_ledger_id and (round(coalesce(coa.opening_balance,0),2)<>round(coalesce(p.opening_balance,0),2) or coalesce(coa.opening_balance_type,'Credit')<>coalesce(p.opening_balance_type,'Credit'))) then raise exception 'Existing supplier ledger balance mismatch for party %. Manual review required.',p.id; end if;
     update public.chart_of_accounts set ledger_name=p.vendor_name,ledger_code=v_code::text,group_id=v_group,party_type='Supplier',linked_party_id=p.id,gst_applicable=coalesce(p.gst_registered,false),gstin=p.gstin where company_id=c.id and id=v_ledger_id;
    else
     insert into public.chart_of_accounts(company_id,ledger_name,ledger_code,group_id,opening_balance,opening_balance_type,party_type,linked_party_id,gst_applicable,gstin,description,is_active)
