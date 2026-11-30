@@ -25,7 +25,7 @@ declare
   v_party_id uuid; v_ledger_id uuid; v_group_id uuid;
   v_main_group_id uuid; v_intermediate_group_id uuid; v_subgroup_id uuid;
   v_group_name text; v_group_code text; v_ledger_name text;
-  v_prefix text; v_next integer; v_ledger_code text; v_party_code text;
+  v_prefix text; v_next bigint; v_ledger_code text; v_party_code text;
   v_opening numeric(18,2); v_opening_side text; v_gstin text;
   v_party jsonb; v_accounting_enabled boolean; v_has_coa boolean; v_group_nature text;
 begin
