@@ -8,7 +8,7 @@ const CUSTOMER_FIELDS = [
   "billing_pin","billing_country","shipping_same_as_billing","shipping_address_line1","shipping_address_line2",
   "shipping_city","shipping_state","shipping_pin","shipping_country","contact_person","designation",
   "mobile","alternate_mobile","email","website","msme_udyam_number","industry_business","sales_person",
-  "main_group_id","intermediate_group_id","subgroup_id","customer_tags","remarks,"address","state","phone","is_active"
+  "main_group_id","intermediate_group_id","subgroup_id","customer_tags","remarks","address","state","phone","is_active"
 ];
 function sanitizeCustomerPayload(data={}) {
   return Object.fromEntries(CUSTOMER_FIELDS.filter(key => Object.prototype.hasOwnProperty.call(data,key)).map(key => [key,key==="gstin"?String(data[key]||"").toUpperCase():data[key]]));
