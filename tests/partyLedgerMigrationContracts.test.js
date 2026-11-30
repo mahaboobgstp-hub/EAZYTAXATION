@@ -12,6 +12,8 @@ const repairSql=await readFile(migrations+"20261130000400_party_ledger_link_repa
 const postingService=await readFile("src/services/sourceVoucherPostingService.js","utf8");
 const bulkImport=await readFile("src/components/BulkTransactionImport.jsx","utf8");
 const gstTriggerSql=await readFile(migrations+"20261130000900_party_gstin_uniqueness_triggers.sql","utf8");
+const gstAuditSql=await readFile(migrations+"20261130001000_party_gstin_duplicate_audit_rpc.sql","utf8");
+const gstAuditUi=await readFile("src/components/PartyGSTINDuplicateAudit.jsx","utf8");
 
 test("ledger ranges are company and role scoped, constrained and lock protected",()=>{
  assert.match(rangeSql,/primary key\s*\(company_id,party_role\)/i);
@@ -75,4 +77,12 @@ test("database GSTIN triggers enforce role-scoped uniqueness with concurrency lo
  assert.match(gstTriggerSql,/pg_advisory_xact_lock/);
  assert.match(gstTriggerSql,/customers_gstin_unique_role/);
  assert.match(gstTriggerSql,/vendors_gstin_unique_role/);
+});
+
+test("legacy duplicate GSTIN audit remains read-only and role scoped",()=>{
+ assert.match(gstAuditSql,/audit_party_gstin_duplicates/);
+ assert.match(gstAuditSql,/having count\(\)>1/);
+ assert.match(gstAuditSql,/Company access denied/);
+ assert.match(gstAuditUi,/Read-only review/);
+ assert.match(gstAuditUi,/not automatically deleted or merged/);
 });
