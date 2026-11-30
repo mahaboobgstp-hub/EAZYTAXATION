@@ -8,6 +8,7 @@ export async function getVendorsForDropdown(companyId) {
   const { data, error } = await supabase.from("vendors")
     .select("id,vendor_name,state,address,gstin,company_id")
     .eq("company_id", companyId)
+    .eq("is_active", true)
     .order("vendor_name");
   if (error) throw error;
   return data || [];
