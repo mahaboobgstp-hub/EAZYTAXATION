@@ -68,6 +68,7 @@ begin
       and lower(group_name)=lower(case when p_party_kind='customer' then 'Sundry Debtors' else 'Sundry Creditors' end)
     limit 1;
     if v_group_id is null then raise exception 'Default party account group is missing. Configure Sundry Debtors/Creditors before creating the party.'; end if;
+    if v_main_group_id is null or not exists(select 1 from public.account_groups main_group where main_group.company_id=p_company_id and main_group.id=v_main_group_id and main_group.parent_group_id is null and main_group.account_nature=case when p_party_kind='customer' then 'Asset' else 'Liability' end and main_group.is_active=true) then raise exception 'Default party group has an invalid parent hierarchy.';
   else
     if v_main_group_id is null then raise exception 'Select a main account group.'; end if;
     select account_nature into v_group_nature from public.account_groups where company_id=p_company_id and id=v_main_group_id and parent_group_id is null and is_active=true;
