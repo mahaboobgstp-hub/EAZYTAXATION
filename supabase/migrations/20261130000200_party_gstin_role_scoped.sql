@@ -62,12 +62,19 @@ begin
   v_main_group_id:=nullif(p_payload->>'main_group_id','')::uuid;
   v_intermediate_group_id:=nullif(p_payload->>'intermediate_group_id','')::uuid;
   v_subgroup_id:=nullif(p_payload->>'subgroup_id','')::uuid;
-  if v_main_group_id is null and v_intermediate_group_id is null and v_subgroup_id is null then return v_party; end if;
-  if v_main_group_id is null then raise exception 'Select a main account group.'; end if;
-  select account_nature into v_group_nature from public.account_groups where company_id=p_company_id and id=v_main_group_id and parent_group_id is null and is_active=true;
-  if v_group_nature is null then raise exception 'Selected main group is invalid for this company.'; end if;
-  if (p_party_kind='customer' and v_group_nature<>'Asset') or (p_party_kind='vendor' and v_group_nature<>'Liability') then raise exception 'Select a main group compatible with the party type.'; end if;
-  v_group_id:=v_main_group_id;
+  if v_main_group_id is null and v_intermediate_group_id is null and v_subgroup_id is null then
+    select id,parent_group_id,account_nature into v_group_id,v_main_group_id,v_group_nature
+    from public.account_groups where company_id=p_company_id and is_active=true
+      and lower(group_name)=lower(case when p_party_kind='customer' then 'Sundry Debtors' else 'Sundry Creditors' end)
+    limit 1;
+    if v_group_id is null then raise exception 'Default party account group is missing. Configure Sundry Debtors/Creditors before creating the party.'; end if;
+  else
+    if v_main_group_id is null then raise exception 'Select a main account group.'; end if;
+    select account_nature into v_group_nature from public.account_groups where company_id=p_company_id and id=v_main_group_id and parent_group_id is null and is_active=true;
+    if v_group_nature is null then raise exception 'Selected main group is invalid for this company.'; end if;
+    if (p_party_kind='customer' and v_group_nature<>'Asset') or (p_party_kind='vendor' and v_group_nature<>'Liability') then raise exception 'Select a main group compatible with the party type.'; end if;
+    v_group_id:=v_main_group_id;
+  end if;
   if v_intermediate_group_id is not null then
     if not exists(select 1 from public.account_groups where company_id=p_company_id and id=v_intermediate_group_id and parent_group_id=v_main_group_id and is_active=true and account_nature=v_group_nature) then raise exception 'Intermediate group does not belong to the selected main group or has an incompatible nature.'; end if;
     v_group_id:=v_intermediate_group_id;
