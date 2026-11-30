@@ -55,6 +55,8 @@ export default function SalesWorkspace({ kind }) {
   const [dialog, setDialog] = useState(false);
   const [saving, setSaving] = useState(false);
   const [selected, setSelected] = useState(null);
+  const [openActionMenuId, setOpenActionMenuId] = useState(null);
+  const [deleteConfirmationRow, setDeleteConfirmationRow] = useState(null);
   const [form, setForm] = useState({ date: new Date().toISOString().slice(0, 10), dueDate: "", customerId: "", originalInvoiceId: "", reason: "" });
   const [lines, setLines] = useState([{ description: "", qty: "1", rate: "0", gstRate: "0" }]);
 
@@ -201,9 +203,20 @@ export default function SalesWorkspace({ kind }) {
   };
 
   const deleteRow = async row => {
-    if (!window.confirm(`Delete ${row[config.number]}? This will remove it from this register.`)) return;
     const { error } = await supabase.from(config.table).update({ is_deleted: true }).eq("id", row.id).eq("company_id", currentCompanyId);
     if (error) setMessage(errorText(error)); else setRows(prev => prev.filter(item => item.id !== row.id));
+    setDeleteConfirmationRow(null);
+    setOpenActionMenuId(null);
+  };
+
+  const shareInvoice = async row => {
+    const summary = `Sales Invoice ${row.invoice_no}\nCustomer: ${row.customer_name || ""}\nDate: ${dateText(row.invoice_date)}\nTotal: ${currency(row.total_amount)}`;
+    try {
+      if (navigator.share) await navigator.share({ title: `Invoice ${row.invoice_no}`, text: summary });
+      else if (navigator.clipboard?.writeText) { await navigator.clipboard.writeText(summary); setMessage("Invoice summary copied to clipboard for sharing."); }
+      else setMessage("Sharing is not supported on this browser.");
+    } catch (error) { if (error?.name !== "AbortError") setMessage(errorText(error)); }
+    setOpenActionMenuId(null);
   };
 
   const createAction = kind === "register" ? () => navigate("/app/sales") : kind === "challans" ? () => navigate("/app/delivery-challans/new") : openCreate;
@@ -233,7 +246,19 @@ export default function SalesWorkspace({ kind }) {
           {kind === "challans" && <><td>{row.sales_order_no || "—"}</td><td>{row.vehicle_no || "—"}</td><td><select className="sw-status-select" value={status} onChange={e => updateStatus(row, e.target.value)}>{statuses.map(s => <option key={s}>{s}</option>)}</select></td></>}
           {kind === "credits" && <><td>{row.original_invoice_no || "—"}</td><td>{row.reason || "—"}</td><td className="sw-money">{currency(row.total_amount)}</td><td><select className="sw-status-select" value={status} onChange={e => updateStatus(row, e.target.value)}>{statuses.map(s => <option key={s}>{s}</option>)}</select></td></>}
           <td><div className="sw-actions">
-          <button onClick={() => view(row)}>View</button>
+          {kind === "register" ? <div className="sw-action-menu-wrap">
+            <button className="sw-action-menu-trigger" aria-label={`Actions for ${row.invoice_no}`} title="Actions" onClick={() => setOpenActionMenuId(openActionMenuId === row.id ? null : row.id)}>⋮</button>
+            {openActionMenuId === row.id && <div className="sw-action-menu">
+              <button onClick={() => { view(row); setOpenActionMenuId(null); }}>Preview</button>
+              <button onClick={() => { setOpenActionMenuId(null); navigate("/app/sales", { state: { editInvoiceId: row.id } }); }}>Edit</button>
+              <button onClick={() => shareInvoice(row)}>Share</button>
+              <button onClick={() => { printInvoice(row); setOpenActionMenuId(null); }}>Download PDF / Print</button>
+              <button className="sw-action-delete" onClick={() => { setDeleteConfirmationRow(row); setOpenActionMenuId(null); }}>Delete</button>
+            </div>}
+          </div> : <>
+            <button onClick={() => view(row)}>View</button>
+            {kind !== "register" && <button className="sw-delete" onClick={() => deleteRow(row)}>Delete</button>}
+          </>}
           {kind === "register" && !row.accounting_voucher_id && (
             <button onClick={async () => {
               try {
@@ -247,7 +272,6 @@ export default function SalesWorkspace({ kind }) {
             }}>Post</button>
           )}
           {kind === "register" && <button onClick={() => printInvoice(row)}>Print</button>}
-          {kind !== "register" && <button className="sw-delete" onClick={() => deleteRow(row)}>Delete</button>}
         </div></td>
         </tr>;
       })}</tbody></table></div>}
@@ -262,6 +286,7 @@ export default function SalesWorkspace({ kind }) {
       <footer><button type="button" className="sw-secondary" onClick={() => setDialog(false)}>Cancel</button><button disabled={saving} className="sw-primary">{saving ? "Saving…" : `Save ${kind === "orders" ? "Sales Order" : kind === "credits" ? "Credit Note" : "Quotation"}`}</button></footer>
       <p className="sw-note">GST is split using the company and customer state. Saving the document does not post ledger entries, change invoice balances, or update stock.</p>
     </form></section></div>}
+    {deleteConfirmationRow && <div className="sw-confirm-backdrop" role="presentation"><section className="sw-confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="sw-delete-confirm-title"><h3 id="sw-delete-confirm-title">Delete sales invoice?</h3><p>Are you sure you want to delete <strong>{deleteConfirmationRow.invoice_no}</strong>? This invoice will be removed from the Sales Register.</p><footer><button className="sw-secondary" onClick={() => setDeleteConfirmationRow(null)}>No, keep it</button><button className="sw-confirm-delete" onClick={() => deleteRow(deleteConfirmationRow)}>Yes, delete</button></footer></section></div>}
     {selected && <div className="sw-modal-backdrop" role="presentation" onMouseDown={e => { if (e.target === e.currentTarget) setSelected(null); }}><section className="sw-modal sw-view-modal" role="dialog" aria-modal="true"><header><div><p className="sw-breadcrumb">{config.title}</p><h2>{selected[config.number] || "Record details"}</h2></div><button className="sw-close" onClick={() => setSelected(null)} aria-label="Close">×</button></header><dl className="sw-detail-grid"><div><dt>Date</dt><dd>{dateText(selected[config.date])}</dd></div><div><dt>Customer</dt><dd>{selected.customer_name || "—"}</dd></div><div><dt>Status</dt><dd>{selected.status || (selected.sale_type === "CASH" ? "Paid" : "Outstanding")}</dd></div><div><dt>Total</dt><dd>{currency(selected.total_amount)}</dd></div>{selected.reason && <div><dt>Reason</dt><dd>{selected.reason}</dd></div>}</dl>{selected.items?.length > 0 && <div className="sw-table-scroll"><table><thead><tr><th>Item</th><th>Qty</th><th>Rate</th><th>Amount</th></tr></thead><tbody>{selected.items.map((i,n)=><tr key={i.id || n}><td>{i.item_name || i.particulars}</td><td>{num(i.qty)}</td><td>{currency(i.rate)}</td><td>{currency(i.amount)}</td></tr>)}</tbody></table></div>}<footer>{kind === "register" && <button className="sw-primary" onClick={() => { const id = selected.id; setSelected(null); navigate("/app/sales", { state: { editInvoiceId: id } }); }}>Edit invoice</button>}{kind === "challans" && <button className="sw-primary" onClick={() => { const id = selected.id; setSelected(null); navigate("/app/delivery-challans/new", { state: { editChallanId: id } }); }}>Edit challan</button>}<button className="sw-secondary" onClick={() => setSelected(null)}>Close</button></footer></section></div>}
   </main>;
 }
