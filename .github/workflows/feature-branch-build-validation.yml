@@ -1,0 +1,28 @@
+name: Feature Branch Build Validation
+
+on:
+  push:
+    branches:
+      - feature/master-ledger-reconciliation-bank-receipt-autoposting
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout feature branch
+        uses: actions/checkout@v4
+        with:
+          ref: feature/master-ledger-reconciliation-bank-receipt-autoposting
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm install
+      - name: Build React app
+        run: npm run build
