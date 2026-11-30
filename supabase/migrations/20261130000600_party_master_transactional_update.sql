@@ -9,6 +9,11 @@ begin
  perform pg_advisory_xact_lock(hashtext(p_company_id::text||':party_master'));
  if p_party_role='customer' then v_table:='customers';v_name_column:='customer_name'; else v_table:='vendors';v_name_column:='vendor_name';end if;
  if nullif(trim(p_payload->>v_name_column),'') is null then raise exception 'Party name is required'; end if;
+ if nullif(trim(p_payload->>'gstin'),'') is not null then
+  if p_party_role='customer' and exists(select 1 from public.customers where company_id=p_company_id and id<>p_party_id and upper(regexp_replace(coalesce(gstin,''),'[^A-Za-z0-9]','','g'))=upper(regexp_replace(p_payload->>'gstin','[^A-Za-z0-9]','','g'))) then raise exception 'GSTIN already exists for another customer in this company.';
+  elsif p_party_role='supplier' and exists(select 1 from public.vendors where company_id=p_company_id and id<>p_party_id and upper(regexp_replace(coalesce(gstin,''),'[^A-Za-z0-9]','','g'))=upper(regexp_replace(p_payload->>'gstin','[^A-Za-z0-9]','','g'))) then raise exception 'GSTIN already exists for another supplier in this company.';
+  end if;
+ end if;
  v_set_sql:=(
   select string_agg(format('%I = p.%I',column_name,column_name),', ' order by ordinal_position)
   from information_schema.columns
