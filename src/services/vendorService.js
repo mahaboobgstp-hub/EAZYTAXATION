@@ -1,5 +1,4 @@
 import {supabase} from "../supabase/supabaseClient";
-
 // Only send fields that actually exist in the public.vendors table.
 // Customer-only fields (notably customer_code) must never be sent to vendor operations.
 const VENDOR_FIELDS = [
@@ -14,19 +13,44 @@ const VENDOR_FIELDS = [
   "bank_account_holder","bank_name","bank_account_number","bank_ifsc","bank_branch","bank_account_type",
   "msme_udyam_number","vendor_category","remarks","address","state","is_active"
 ];
+const EDITABLE_VENDOR_FIELDS = VENDOR_FIELDS.filter(key => !["opening_balance","opening_balance_type"].includes(key));
 
-function sanitizeVendorPayload(data={}) {
-  return Object.fromEntries(VENDOR_FIELDS.filter(key => Object.prototype.hasOwnProperty.call(data,key)).map(key => [key,data[key]]));
+function sanitizeVendorPayload(data={},fields=VENDOR_FIELDS) {
+  return Object.fromEntries(fields.filter(key => Object.prototype.hasOwnProperty.call(data,key)).map(key => [key,key==="gstin"?String(data[key]||"").trim().toUpperCase():data[key]]));
 }
-
+function requireCompany(companyId){if(!companyId)throw new Error("Please select a Current Company.");}
 export async function createVendor(data,companyId){
-  if(!companyId)throw new Error("Please select a Current Company.");
+  requireCompany(companyId);
   const payload=sanitizeVendorPayload(data);
   const {data:created,error}=await supabase.rpc("create_party_with_ledger",{p_company_id:companyId,p_party_kind:"vendor",p_payload:payload});
   if(error)throw error;
   return created;
 }
-export async function getVendors(companyId){let q=supabase.from("vendors").select("*").order("vendor_name");if(companyId)q=q.eq("company_id",companyId);const {data,error}=await q;if(error)throw error;return data;}
-export async function updateVendor(id,data,companyId){let q=supabase.from("vendors").update(sanitizeVendorPayload(data)).eq("id",id);if(companyId)q=q.eq("company_id",companyId);const {error}=await q;if(error)throw error;}
-export async function deactivateVendor(id,companyId){if(!id||!companyId)throw new Error("Vendor and company are required.");const {error}=await supabase.from("vendors").update({is_active:false}).eq("id",id).eq("company_id",companyId);if(error)throw error;}
-export async function getVendorsForDropdown(companyId){let q=supabase.from("vendors").select("id,vendor_name").order("vendor_name");if(companyId)q=q.eq("company_id",companyId);const {data,error}=await q;if(error)throw error;return data;}
+export async function getVendors(companyId){
+  requireCompany(companyId);
+  const {data,error}=await supabase.from("vendors").select("*").eq("company_id",companyId).order("vendor_name");
+  if(error)throw error;
+  return data||[];
+}
+export async function updateVendor(id,data,companyId){
+  if(!id)throw new Error("Vendor is required.");
+  requireCompany(companyId);
+  const payload=sanitizeVendorPayload(data,EDITABLE_VENDOR_FIELDS);
+  const {data:updated,error}=await supabase.from("vendors").update(payload).eq("id",id).eq("company_id",companyId).select("id").maybeSingle();
+  if(error)throw error;
+  if(!updated)throw new Error("Vendor not found in the selected company. No changes were made.");
+  return updated;
+}
+export async function deactivateVendor(id,companyId){
+  if(!id)throw new Error("Vendor is required.");
+  requireCompany(companyId);
+  const {data:updated,error}=await supabase.from("vendors").update({is_active:false}).eq("id",id).eq("company_id",companyId).select("id").maybeSingle();
+  if(error)throw error;
+  if(!updated)throw new Error("Vendor not found in the selected company.");
+}
+export async function getVendorsForDropdown(companyId){
+  requireCompany(companyId);
+  const {data,error}=await supabase.from("vendors").select("id,vendor_name").eq("company_id",companyId).order("vendor_name");
+  if(error)throw error;
+  return data||[];
+}
