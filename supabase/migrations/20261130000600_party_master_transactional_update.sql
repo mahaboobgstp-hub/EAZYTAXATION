@@ -14,7 +14,8 @@ begin
   from information_schema.columns
   where table_schema='public' and table_name=v_table
     and column_name in (select jsonb_object_keys(p_payload))
-    and column_name not in ('id','company_id','ledger_id','ledger_code','opening_balance','opening_balance_type','created_at');
+    and column_name not in ('id','company_id','ledger_id','ledger_code','opening_balance','opening_balance_type','created_at'));
+
  if v_set_sql is null then raise exception 'No editable fields supplied'; end if;
  if p_party_role='customer' then
   execute format('update public.customers c set %s from jsonb_populate_record(null::public.customers,$1) p where c.id=$2 and c.company_id=$3 returning c.ledger_id,c.customer_name,c.gstin,c.gst_registered',v_set_sql)
