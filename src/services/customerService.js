@@ -33,7 +33,9 @@ export async function updateCustomer(id,data,companyId){
   if(!updated)throw new Error("Customer not found in the selected company. No changes were made.");
 }
 export async function deactivateCustomer(id,companyId){
-  if(!id||!companyId)throw new Error("Customer and company are required.");
-  const {error}=await supabase.from("customers").update({is_active:false}).eq("id",id).eq("company_id",companyId);
+  if(!id)throw new Error("Customer is required.");
+  requireCompany(companyId);
+  const {data:updated,error}=await supabase.from("customers").update({is_active:false}).eq("id",id).eq("company_id",companyId).select("id").maybeSingle();
   if(error)throw error;
+  if(!updated)throw new Error("Customer not found in the selected company.");
 }
