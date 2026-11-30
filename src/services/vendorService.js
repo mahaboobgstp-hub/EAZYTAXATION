@@ -36,7 +36,7 @@ export async function updateVendor(id,data,companyId){
   if(!id)throw new Error("Vendor is required.");
   requireCompany(companyId);
   const payload=sanitizeVendorPayload(data,EDITABLE_VENDOR_FIELDS);
-  const {data:updated,error}=await supabase.from("vendors").update(payload).eq("id",id).eq("company_id",companyId).select("id").maybeSingle();
+  const {data:updated,error}=await supabase.rpc("update_party_with_ledger",{p_company_id:companyId,p_party_role:"supplier",p_party_id:id,p_payload:payload});
   if(error)throw error;
   if(!updated)throw new Error("Vendor not found in the selected company. No changes were made.");
   return updated;
