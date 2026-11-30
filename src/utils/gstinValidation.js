@@ -38,4 +38,14 @@ export function validatePAN(value) {
   return { valid: true, normalized: pan, reason: null };
 }
 
+export function validatePartyTaxIds(gstinValue, panValue) {
+  const gstinResult = validateGSTIN(gstinValue);
+  if (!gstinResult.valid) return { valid: false, gstin: gstinResult.normalized, pan: "", reason: gstinResult.reason };
+  const panResult = validatePAN(panValue);
+  if (!panResult.valid) return { valid: false, gstin: gstinResult.normalized, pan: panResult.normalized, reason: panResult.reason };
+  if (gstinResult.normalized && panResult.normalized && gstinResult.normalized.slice(2, 12) !== panResult.normalized)
+    return { valid: false, gstin: gstinResult.normalized, pan: panResult.normalized, reason: "PAN entered does not match the PAN embedded in GSTIN." };
+  return { valid: true, gstin: gstinResult.normalized, pan: panResult.normalized, reason: null };
+}
+
 export default validateGSTIN;
