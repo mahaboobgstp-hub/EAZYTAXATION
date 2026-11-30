@@ -29,7 +29,7 @@ begin
  select count(*) into v_conflicts from party_range_map m join public.chart_of_accounts coa on coa.company_id=m.company_id and coa.ledger_code=m.new_code and coa.id<>m.ledger_id left join party_range_map changed on changed.ledger_id=coa.id where changed.ledger_id is null;
  if v_conflicts>0 then raise exception 'New code ranges conflict with unrelated ledgers'; end if;
  insert into public.party_ledger_code_reassignments(company_id,party_role,party_id,ledger_id,old_ledger_code,new_ledger_code)
- select company_id,role,party_id,ledger_id,coa.ledger_code,new_code from party_range_map m join public.chart_of_accounts coa on coa.id=m.ledger_id;
+ select m.company_id,m.role,m.party_id,m.ledger_id,coa.ledger_code,m.new_code from party_range_map m join public.chart_of_accounts coa on coa.id=m.ledger_id;
  update public.chart_of_accounts coa set ledger_code='TMP-RANGE-'||m.role||'-'||m.ledger_id::text from party_range_map m where coa.company_id=m.company_id and coa.id=m.ledger_id;
  update public.chart_of_accounts coa set ledger_code=m.new_code from party_range_map m where coa.company_id=m.company_id and coa.id=m.ledger_id;
  update public.customers c set ledger_code=m.new_code from party_range_map m where m.role='customer' and c.company_id=m.company_id and c.id=m.party_id;
