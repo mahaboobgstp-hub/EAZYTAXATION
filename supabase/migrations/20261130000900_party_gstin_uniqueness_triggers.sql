@@ -6,7 +6,7 @@ begin
  v_gstin:=nullif(upper(regexp_replace(coalesce(new.gstin,''),'[^A-Za-z0-9]','','g')),'');
  if v_gstin is null then return new; end if;
  perform pg_advisory_xact_lock(hashtext(new.company_id::text||':customer_gstin:'||v_gstin));
- if tg_op='UPDATE' and v_gstin=nullif(upper(regexp_replace(coalesce(old.gstin,''),'[^A-Za-z0-9]','','g')),'') then return new; end if;
+ if tg_op='UPDATE' and new.company_id=old.company_id and v_gstin=nullif(upper(regexp_replace(coalesce(old.gstin,''),'[^A-Za-z0-9]','','g')),'') then return new; end if;
  if exists(select 1 from public.customers c where c.company_id=new.company_id and c.id is distinct from new.id and nullif(upper(regexp_replace(coalesce(c.gstin,''),'[^A-Za-z0-9]','','g')),'')=v_gstin) then
   raise exception 'GSTIN already exists for another customer in this company';
  end if;
