@@ -53,7 +53,7 @@ test("range configuration RPC validates and logs renumbering",()=>{
 test("link repair is company-scoped, role-compatible and audited",()=>{
  assert.match(repairSql,/Company access denied/i);
  assert.match(repairSql,/Ledger already linked to another party/i);
- assert.match(repairSql,/ledger link repairs/i);
+ assert.match(repairSql,/party_ledger_link_repairs/i);
  assert.match(repairSql,/party_type/);
 });
 
