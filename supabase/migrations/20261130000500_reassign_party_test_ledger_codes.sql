@@ -19,6 +19,9 @@ grant select on public.party_ledger_code_reassignments to authenticated;
 do $$
 declare v_conf record; v_count integer; v_conflicts integer;
 begin
+ if exists(select 1 from public.party_ledger_code_settings c join public.party_ledger_code_settings s on s.company_id=c.company_id and s.party_role='supplier' and c.party_role='customer' and c.range_start<=s.range_end and s.range_start<=c.range_end) then
+   raise exception 'Customer and supplier code ranges overlap. Configure non-overlapping ranges before reassignment.';
+ end if;
  create temporary table party_code_map(company_id uuid,role text,party_id uuid,ledger_id uuid,old_code text,new_code text,primary key(company_id,role,party_id)) on commit drop;
  for v_conf in select company_id,party_role,range_start,range_end from public.party_ledger_code_settings order by company_id,party_role loop
    if v_conf.party_role='customer' then
