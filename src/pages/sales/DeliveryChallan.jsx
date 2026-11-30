@@ -671,7 +671,8 @@ const viewChallan = async (challanId) => {
 
             customer =
                 await getCustomerById(
-                    challan.customer_id
+                    challan.customer_id,
+                    currentCompanyId
                 );
 
         }
