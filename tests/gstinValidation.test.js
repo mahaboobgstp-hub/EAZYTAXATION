@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { normalizeGSTIN, validateGSTIN } from "../src/utils/gstinValidation.js";
+import { normalizeGSTIN, validateGSTIN, validatePAN } from "../src/utils/gstinValidation.js";
 
 test("normalizes GSTIN case and whitespace", () => {
   assert.equal(normalizeGSTIN(" 27aapfu0939f1zv "), "27AAPFU0939F1ZV");
@@ -20,4 +20,9 @@ test("rejects invalid state code", () => {
 
 test("rejects a checksum mismatch", () => {
   assert.equal(validateGSTIN("27AAPFU0939F1ZA").reason, "GSTIN checksum is invalid.");
+});
+
+test("validates optional PAN format", () => {
+  assert.equal(validatePAN("aapfu0939f").valid, true);
+  assert.equal(validatePAN("AAPFU0939").valid, false);
 });
