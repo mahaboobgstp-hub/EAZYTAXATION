@@ -388,8 +388,8 @@ export default function BulkTransactionImport({ kind, onImported }) {
     });
     if (problems.length) { setNotice(problems.slice(0,8).join(" | ")+(problems.length>8?` (and ${problems.length-8} more)`:"")); return; }
     if (!records.length) { setNotice("No usable data rows found."); return; }
+    let imported=0;
     try {
-      let imported=0;
       for (const record of records) {
         if(kind==="customers") await createCustomer(record,currentCompanyId);
         else await createVendor(record,currentCompanyId);
@@ -400,7 +400,7 @@ export default function BulkTransactionImport({ kind, onImported }) {
       setRows([]);
       setFile(null);
       if(inputRef.current) inputRef.current.value="";
-    } catch(error) { setNotice(`Import stopped after ${typeof imported!=="undefined"?imported:0} records. ${error.message||"Unknown database error"}`); onImported?.(); }
+    } catch(error) { setNotice(`Import stopped after ${imported} records. ${error.message||"Unknown database error"}`); onImported?.(); }
   }
 
   return (
