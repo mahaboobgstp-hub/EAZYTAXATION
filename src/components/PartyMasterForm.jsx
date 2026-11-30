@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { useCompany } from "../context/CompanyContext";
 import { supabase } from "../supabase/supabaseClient";
-import { validateGSTIN, validatePAN } from "../utils/gstinValidation";
+import { validatePartyTaxIds } from "../utils/gstinValidation";
 
 const CUSTOMER_TABS = ["Basic Details", "GST & Tax", "Credit & Accounting", "Addresses", "Contacts", "Other Details"];
 const VENDOR_TABS = ["Basic Details", "GST & Tax", "Payment & Accounts", "Addresses", "Contacts", "Bank Details", "Other Details"];
@@ -31,7 +31,7 @@ export default function PartyMasterForm({kind,initialData,onSave,onCancel}) {
  const intermediateGroups=accountGroups.filter(g=>g.parent_group_id===form.main_group_id);
  const subGroups=accountGroups.filter(g=>g.parent_group_id===form.intermediate_group_id);
  const change=(key,value)=>setForm(prev=>({...prev,[key]:key==="gstin"?String(value||"").toUpperCase():value}));
- const submit=(e)=>{e.preventDefault();const gstinResult=validateGSTIN(form.gstin);if(!gstinResult.valid){alert(gstinResult.reason||"GSTIN is invalid.");return;}const panResult=validatePAN(form.pan);if(!panResult.valid){alert(panResult.reason||"PAN is invalid.");return;}const pan=panResult.normalized;const gstin=gstinResult.normalized;if(gstin&&pan&&gstin.slice(2,12)!==pan){alert("PAN entered does not match the PAN embedded in GSTIN.");return;}onSave({...form,gstin,pan,main_group_id:form.main_group_id||null,intermediate_group_id:form.intermediate_group_id||null,subgroup_id:form.subgroup_id||null,mobile:form.mobile||form.phone||"",address:[form.billing_address_line1,form.billing_address_line2,form.billing_city,form.billing_state,form.billing_pin,form.billing_country].filter(Boolean).join(", "),state:form.billing_state||form.state||""});};
+ const submit=(e)=>{e.preventDefault();const taxIds=validatePartyTaxIds(form.gstin,form.pan);if(!taxIds.valid){alert(taxIds.reason||"GSTIN or PAN is invalid.");return;}const {gstin,pan}=taxIds;onSave({...form,gstin,pan,main_group_id:form.main_group_id||null,intermediate_group_id:form.intermediate_group_id||null,subgroup_id:form.subgroup_id||null,mobile:form.mobile||form.phone||"",address:[form.billing_address_line1,form.billing_address_line2,form.billing_city,form.billing_state,form.billing_pin,form.billing_country].filter(Boolean).join(", "),state:form.billing_state||form.state||""});};
  return <form className="party-master" onSubmit={submit}>
   <header className="party-master-head"><div><h2>{isCustomer?"Customer Master":"Vendor Master"}</h2><p>{isCustomer?"Create and manage customer accounts":"Create and manage vendor / supplier accounts"}</p></div><label className="party-active"><input type="checkbox" checked={!!form.is_active} onChange={e=>change("is_active",e.target.checked)}/> Active</label></header>
   <nav className="party-tabs">{tabs.map(t=><button type="button" className={tab===t?"active":""} key={t} onClick={()=>setTab(t)}>{t}</button>)}</nav>
