@@ -50,7 +50,7 @@ export async function deactivateVendor(id,companyId){
 }
 export async function getVendorsForDropdown(companyId){
   requireCompany(companyId);
-  const {data,error}=await supabase.from("vendors").select("id,vendor_name").eq("company_id",companyId).order("vendor_name");
+  const {data,error}=await supabase.from("vendors").select("id,vendor_name").eq("company_id",companyId).eq("is_active",true).order("vendor_name");
   if(error)throw error;
   return data||[];
 }
