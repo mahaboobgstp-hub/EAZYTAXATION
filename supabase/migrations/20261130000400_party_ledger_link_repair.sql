@@ -13,6 +13,9 @@ alter table public.party_ledger_link_repairs enable row level security;
 drop policy if exists party_ledger_link_repairs_owner_read on public.party_ledger_link_repairs;
 create policy party_ledger_link_repairs_owner_read on public.party_ledger_link_repairs for select to authenticated using (exists(select 1 from public.companies c where c.id=company_id and c.owner_user_id=auth.uid()));
 grant select on public.party_ledger_link_repairs to authenticated;
+grant insert on public.party_ledger_link_repairs to authenticated;
+drop policy if exists party_ledger_link_repairs_owner_insert on public.party_ledger_link_repairs;
+create policy party_ledger_link_repairs_owner_insert on public.party_ledger_link_repairs for insert to authenticated with check (exists(select 1 from public.companies c where c.id=company_id and c.owner_user_id=auth.uid()));
 
 create or replace function public.repair_party_ledger_link(p_company_id uuid,p_party_role text,p_party_id uuid,p_ledger_id uuid)
 returns jsonb language plpgsql security invoker set search_path=public as $$
