@@ -31,4 +31,11 @@ export function validateGSTIN(value) {
   return { valid: true, normalized: gstin, reason: null };
 }
 
+export function validatePAN(value) {
+  const pan = String(value || "").trim().toUpperCase();
+  if (!pan) return { valid: true, normalized: "", reason: null };
+  if (!/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(pan)) return { valid: false, normalized: pan, reason: "PAN format is invalid." };
+  return { valid: true, normalized: pan, reason: null };
+}
+
 export default validateGSTIN;
