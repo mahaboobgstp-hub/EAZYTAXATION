@@ -22,11 +22,15 @@ export async function createCustomer(data,companyId){
 }
 export async function getCustomers(companyId){if(!companyId)return[];const {data,error}=await supabase.from("customers").select("*").eq("company_id",companyId).order("customer_name");if(error)throw error;return data;}
 export async function getCustomerById(customerId){const {data,error}=await supabase.from("customers").select("*").eq("id",customerId).single();if(error)throw error;return data;}
+const EDITABLE_CUSTOMER_FIELDS = CUSTOMER_FIELDS.filter(key => !["opening_balance","opening_balance_type"].includes(key));
+function requireCompany(companyId){if(!companyId)throw new Error("Please select a Current Company.");}
 export async function updateCustomer(id,data,companyId){
-  if(!id||!companyId)throw new Error("Customer and company are required.");
-  const payload=sanitizeCustomerPayload(data);
-  const {error}=await supabase.from("customers").update(payload).eq("id",id).eq("company_id",companyId);
+  if(!id)throw new Error("Customer is required.");
+  requireCompany(companyId);
+  const payload=Object.fromEntries(EDITABLE_CUSTOMER_FIELDS.filter(key=>Object.prototype.hasOwnProperty.call(data,key)).map(key=>[key,key==="gstin"?String(data[key]||"").trim().toUpperCase():data[key]]));
+  const {data:updated,error}=await supabase.from("customers").update(payload).eq("id",id).eq("company_id",companyId).select("id").maybeSingle();
   if(error)throw error;
+  if(!updated)throw new Error("Customer not found in the selected company. No changes were made.");
 }
 export async function deactivateCustomer(id,companyId){
   if(!id||!companyId)throw new Error("Customer and company are required.");
