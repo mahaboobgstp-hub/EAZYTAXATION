@@ -21,7 +21,7 @@ export async function createCustomer(data,companyId){
   return created;
 }
 export async function getCustomers(companyId){if(!companyId)return[];const {data,error}=await supabase.from("customers").select("*").eq("company_id",companyId).order("customer_name");if(error)throw error;return data;}
-export async function getCustomerById(customerId){const {data,error}=await supabase.from("customers").select("*").eq("id",customerId).single();if(error)throw error;return data;}
+export async function getCustomerById(customerId,companyId){if(!customerId||!companyId)throw new Error("Customer and company are required.");const {data,error}=await supabase.from("customers").select("*").eq("id",customerId).eq("company_id",companyId).single();if(error)throw error;return data;}
 const EDITABLE_CUSTOMER_FIELDS = CUSTOMER_FIELDS.filter(key => !["opening_balance","opening_balance_type"].includes(key));
 function requireCompany(companyId){if(!companyId)throw new Error("Please select a Current Company.");}
 export async function updateCustomer(id,data,companyId){
