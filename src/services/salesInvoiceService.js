@@ -2,14 +2,15 @@ import { supabase } from "../supabase/supabaseClient";
 import { postSalesInvoice } from "./sourceVoucherPostingService";
 
 export async function getCustomersForDropdown(companyId) {
+  if (!companyId) throw new Error("Please select a Current Company.");
   const { data, error } = await supabase
     .from("customers")
     .select("id, customer_name, state, address, gstin")
     .eq("company_id", companyId)
+    .eq("is_active", true)
     .order("customer_name, state");
-
   if (error) throw error;
-  return data;
+  return data || [];
 }
 export async function getCompaniesForDropdown() {
 
