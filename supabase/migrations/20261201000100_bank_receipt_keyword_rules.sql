@@ -14,8 +14,20 @@ create table if not exists public.bank_receipt_keyword_rules (
 );
 alter table public.bank_receipt_keyword_rules enable row level security;
 drop policy if exists "Company users manage bank receipt keyword rules" on public.bank_receipt_keyword_rules;
-create policy "Company users manage bank receipt keyword rules" on public.bank_receipt_keyword_rules
-for all using (exists(select 1 from public.companies c where c.id=bank_receipt_keyword_rules.company_id and c.owner_user_id=auth.uid()))
-with check (exists(select 1 from public.companies c where c.id=bank_receipt_keyword_rules.company_id and c.owner_user_id=auth.uid()));
+drop policy if exists bank_receipt_keyword_rules_owner_access on public.bank_receipt_keyword_rules;
+drop policy if exists bank_receipt_keyword_rules_assigned_read on public.bank_receipt_keyword_rules;
+drop policy if exists bank_receipt_keyword_rules_assigned_write on public.bank_receipt_keyword_rules;
+drop policy if exists bank_receipt_keyword_rules_ca_read on public.bank_receipt_keyword_rules;
+drop policy if exists bank_receipt_keyword_rules_ca_write on public.bank_receipt_keyword_rules;
+create policy bank_receipt_keyword_rules_owner_access on public.bank_receipt_keyword_rules
+for all to authenticated using (private.is_company_owner(company_id)) with check (private.is_company_owner(company_id));
+create policy bank_receipt_keyword_rules_assigned_read on public.bank_receipt_keyword_rules
+for select to authenticated using (private.has_company_user_permission(company_id, 'banking', false));
+create policy bank_receipt_keyword_rules_assigned_write on public.bank_receipt_keyword_rules
+for all to authenticated using (private.has_company_user_permission(company_id, 'banking', true)) with check (private.has_company_user_permission(company_id, 'banking', true));
+create policy bank_receipt_keyword_rules_ca_read on public.bank_receipt_keyword_rules
+for select to authenticated using (private.has_ca_company_access(company_id, false));
+create policy bank_receipt_keyword_rules_ca_write on public.bank_receipt_keyword_rules
+for all to authenticated using (private.has_ca_company_access(company_id, true));
 grant select,insert,update,delete on public.bank_receipt_keyword_rules to authenticated;
 create index if not exists bank_receipt_keyword_rules_company_active_idx on public.bank_receipt_keyword_rules(company_id,is_active);
