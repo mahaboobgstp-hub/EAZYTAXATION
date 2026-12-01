@@ -35,7 +35,7 @@ export function matchBankReceiptKeyword(description, rules = []) {
   const normalizedDescription = normalizeBankReceiptKeyword(description);
   if (!normalizedDescription) return null;
   const matches = (rules || []).filter(rule => rule.is_active !== false && normalizeBankReceiptKeyword(rule.keyword).length >= 3 &&
-    (rule.match_type === "exact" ? normalizedDescription === normalizeBankReceiptKeyword(rule.keyword) : normalizedDescription.includes(normalizeBankReceiptKeyword(rule.keyword)))
+    (rule.match_type === "exact" ? normalizedDescription === normalizeBankReceiptKeyword(rule.keyword) : normalizedDescription.includes(normalizeBankReceiptKeyword(rule.keyword))) )
   .sort((a, b) => normalizeBankReceiptKeyword(b.keyword).length - normalizeBankReceiptKeyword(a.keyword).length);
   if (!matches.length) return null;
   if (matches.length > 1 && normalizeBankReceiptKeyword(matches[0].keyword) === normalizeBankReceiptKeyword(matches[1].keyword)) return null;
