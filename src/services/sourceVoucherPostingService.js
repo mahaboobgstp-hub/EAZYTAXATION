@@ -1,5 +1,25 @@
 import { supabase } from "../supabase/supabaseClient";
 
+export async function getCompanyDefaultSalesLedger(companyId) {
+  if (!companyId) throw new Error("Select a company before resolving the default sales ledger.");
+  const { data, error } = await supabase.from("chart_of_accounts")
+    .select("id,ledger_name,ledger_code")
+    .eq("company_id", companyId)
+    .eq("is_active", true);
+  if (error) throw error;
+  const ledgers = data || [];
+  const exactSales = ledgers.filter(l => String(l.ledger_name || "").trim().toLowerCase() === "sales");
+  if (exactSales.length === 1) return exactSales[0];
+  if (exactSales.length > 1) throw new Error("Multiple active ledgers named Sales found.");
+  const preferred = ledgers.filter(l => /sales\s*(income|account|revenue)|\b(revenue from sales|sales revenue)\b/i.test(l.ledger_name || ""));
+  if (preferred.length === 1) return preferred[0];
+  if (preferred.length > 1) throw new Error("Multiple active sales income ledgers found.");
+  const candidates = ledgers.filter(l => /\bsales\b/i.test(l.ledger_name || "") && !/(cgst|sgst|igst|cess|tax)/i.test(l.ledger_name || ""));
+  if (candidates.length === 1) return candidates[0];
+  if (candidates.length > 1) throw new Error("Multiple active sales ledgers found. Set a clear default sales ledger.");
+  throw new Error("No active Sales ledger found in Chart of Accounts.");
+}
+
 const round2 = value => Math.round((Number(value) || 0) * 100) / 100;
 
 async function findLedger(companyId, patterns) {
@@ -88,7 +108,7 @@ export async function postPurchaseInvoice(companyId, invoice) {
 export async function postSalesInvoice(companyId, invoice) {
   if (!companyId || !invoice?.id) throw new Error("Company and sales invoice are required.");
   if (invoice.accounting_voucher_id) return invoice.accounting_voucher_id;
-  if (!invoice.sales_ledger_id) throw new Error("Categorize the sales invoice before posting.");
+  const salesLedger = invoice.sales_ledger_id ? { id: invoice.sales_ledger_id } : await getCompanyDefaultSalesLedger(companyId);
   const { data: customer, error } = await supabase.from("customers").select("ledger_id,customer_name")
     .eq("company_id", companyId).eq("id", invoice.customer_id).single();
   if (error) throw error;
@@ -106,7 +126,7 @@ export async function postSalesInvoice(companyId, invoice) {
       lines.push({ ledger_id: ledger.id, debit: 0, credit: amount, narration: "Output GST " + key.toUpperCase() });
     }
   }
-  lines.push({ ledger_id: invoice.sales_ledger_id, debit: 0, credit: round2(invoice.taxable_value), narration: "Sales income" });
+  lines.push({ ledger_id: salesLedger.id, debit: 0, credit: round2(invoice.taxable_value), narration: "Sales income" });
   const salesCess = round2(invoice.cess_amount);
   const salesAdditionalCess = round2(invoice.additional_cess_amount);
   if (salesCess > 0) { const cessLedger = await requireLedger(companyId, [/output.*cess/i, /cess.*output/i], "Output Cess"); lines.push({ ledger_id: cessLedger.id, debit: 0, credit: salesCess, narration: "Output Cess" }); }
@@ -120,7 +140,7 @@ export async function postSalesInvoice(companyId, invoice) {
     lines.push({ ledger_id: roundOffLedger.id, debit: salesDifference < 0 ? Math.abs(salesDifference) : 0, credit: salesDifference > 0 ? salesDifference : 0, narration: "Sales invoice rounding adjustment" });
   }
   const voucherId = await postVoucher({ companyId, module: "Sales", sourceId: invoice.id, type: "Sales", date: invoice.invoice_date, ref: invoice.invoice_no, narration: "Sales " + (invoice.invoice_no || "") + " - " + customer.customer_name, lines });
-  const { error: updateError } = await supabase.from("sales_invoices").update({ accounting_status: "Posted", accounting_voucher_id: voucherId, accounting_message: null }).eq("company_id", companyId).eq("id", invoice.id);
+  const { error: updateError } = await supabase.from("sales_invoices").update({ accounting_status: "Posted", accounting_voucher_id: voucherId, accounting_message: null, sales_ledger_id: salesLedger.id, accounting_classification_status: "Categorized" }).eq("company_id", companyId).eq("id", invoice.id);
   if (updateError) throw updateError;
   return voucherId;
 }
