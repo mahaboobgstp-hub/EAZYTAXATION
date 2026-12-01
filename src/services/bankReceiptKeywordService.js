@@ -34,10 +34,18 @@ export async function saveBankReceiptKeywordRule(companyId, keyword, ledgerId, m
 export function matchBankReceiptKeyword(description, rules = []) {
   const normalizedDescription = normalizeBankReceiptKeyword(description);
   if (!normalizedDescription) return null;
-  const matches = (rules || []).filter(rule => rule.is_active !== false && normalizeBankReceiptKeyword(rule.keyword).length >= 3 &&
-    (rule.match_type === "exact" ? normalizedDescription === normalizeBankReceiptKeyword(rule.keyword) : normalizedDescription.includes(normalizeBankReceiptKeyword(rule.keyword))) )
-  .sort((a, b) => normalizeBankReceiptKeyword(b.keyword).length - normalizeBankReceiptKeyword(a.keyword).length);
-  if (!matches.length) return null;
-  if (matches.length > 1 && normalizeBankReceiptKeyword(matches[0].keyword).length === normalizeBankReceiptKeyword(matches[1].keyword).length) return null;
-  return matches[0];
+  const matchingRules = [];
+  for (const rule of rules || []) {
+    if (rule.is_active === false) continue;
+    const keyword = normalizeBankReceiptKeyword(rule.keyword);
+    if (keyword.length < 3) continue;
+    const matched = rule.match_type === "exact"
+      ? normalizedDescription === keyword
+      : normalizedDescription.includes(keyword);
+    if (matched) matchingRules.push({ rule, keyword });
+  }
+  matchingRules.sort((a, b) => b.keyword.length - a.keyword.length);
+  if (!matchingRules.length) return null;
+  if (matchingRules.length > 1 && matchingRules[0].keyword.length === matchingRules[1].keyword.length) return null;
+  return matchingRules[0].rule;
 }
