@@ -38,6 +38,6 @@ export function matchBankReceiptKeyword(description, rules = []) {
     (rule.match_type === "exact" ? normalizedDescription === normalizeBankReceiptKeyword(rule.keyword) : normalizedDescription.includes(normalizeBankReceiptKeyword(rule.keyword))) )
   .sort((a, b) => normalizeBankReceiptKeyword(b.keyword).length - normalizeBankReceiptKeyword(a.keyword).length);
   if (!matches.length) return null;
-  if (matches.length > 1 && normalizeBankReceiptKeyword(matches[0].keyword) === normalizeBankReceiptKeyword(matches[1].keyword)) return null;
+  if (matches.length > 1 && normalizeBankReceiptKeyword(matches[0].keyword).length === normalizeBankReceiptKeyword(matches[1].keyword).length) return null;
   return matches[0];
 }
