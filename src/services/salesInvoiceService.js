@@ -1,5 +1,5 @@
 import { supabase } from "../supabase/supabaseClient";
-import { postSalesInvoice } from "./sourceVoucherPostingService";
+import { postSalesInvoice, getCompanyDefaultSalesLedger } from "./sourceVoucherPostingService";
 
 export async function getCustomersForDropdown(companyId) {
   const { data, error } = await supabase
@@ -53,6 +53,14 @@ export async function saveSalesInvoice(invoiceHeader, invoiceItems) {
       if (customer?.default_sales_ledger_id) {
         header.sales_ledger_id = customer.default_sales_ledger_id;
         header.accounting_classification_status = "Categorized";
+      } else {
+        try {
+          const companySalesLedger = await getCompanyDefaultSalesLedger(header.company_id);
+          header.sales_ledger_id = companySalesLedger.id;
+          header.accounting_classification_status = "Categorized";
+        } catch (ledgerResolutionError) {
+          // Posting service records the actionable failure without blocking invoice creation.
+        }
       }
     }
     const { data: headerData, error: headerError } = await supabase
@@ -98,10 +106,8 @@ export async function saveSalesInvoice(invoiceHeader, invoiceItems) {
         throw itemError;
     }
 
-    if (header.sales_ledger_id) {
-      try { await postSalesInvoice(header.company_id, { ...header, id: invoiceId }); }
-      catch (postingError) { await supabase.from("sales_invoices").update({ accounting_status: "Posting Error", accounting_message: postingError.message }).eq("company_id", header.company_id).eq("id", invoiceId); }
-    }
+    try { await postSalesInvoice(header.company_id, { ...header, id: invoiceId }); }
+    catch (postingError) { await supabase.from("sales_invoices").update({ accounting_status: "Posting Error", accounting_message: postingError.message }).eq("company_id", header.company_id).eq("id", invoiceId); }
     return invoiceId;
 }
 
