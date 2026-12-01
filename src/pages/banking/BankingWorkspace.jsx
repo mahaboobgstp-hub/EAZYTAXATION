@@ -174,7 +174,7 @@ export default function BankingWorkspace() {
     const matchesFilter = filter === "All Transactions" || row.status === filter;
     const normalizedDesc = String(row.narration||"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
     const normalizedKeyword = String(descriptionFilter||"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
-    const matchesDescription = !normalizedKeyword || (descriptionMatchType === "exact" ? normalizedDesc === normalizedKeyword : normalizedDesc.includes(normalizedKeyword);
+    const matchesDescription = !normalizedKeyword || (descriptionMatchType === "exact" ? normalizedDesc === normalizedKeyword : normalizedDesc.includes(normalizedKeyword));
     return matchesSearch && matchesFilter && matchesDescription;
   }), [transactions, search, filter, descriptionFilter, descriptionMatchType]);
 
