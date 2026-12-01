@@ -21,7 +21,9 @@ export async function saveBankReceiptKeywordRule(companyId, keyword, ledgerId, m
     .select("id,ledger_name,party_type,linked_party_id,is_active").eq("company_id", companyId).eq("id", ledgerId).eq("is_active", true).maybeSingle();
   if (ledgerError) throw ledgerError;
   if (!ledger) throw new Error("Selected ledger is not active in this company.");
-  if (ledger.party_type && ledger.party_type !== "Customer") throw new Error("This rule can only be linked to a customer ledger.");
+  const { data: customerRows, error: customerError } = await supabase.from("customers").select("ledger_id").eq("company_id", companyId).eq("ledger_id", ledgerId).limit(1);
+  if (customerError) throw customerError;
+  if (!customerRows?.length) throw new Error("The selected ledger is not linked to a customer in this company.");
   const payload = { company_id: companyId, keyword: String(keyword).trim(), normalized_keyword: normalized, match_type: matchType, customer_ledger_id: ledgerId, mode, is_active: true, updated_at: new Date().toISOString() };
   const { data, error } = await supabase.from("bank_receipt_keyword_rules")
     .upsert(payload, { onConflict: "company_id,normalized_keyword" }).select().single();
