@@ -2,30 +2,20 @@
    GLOBAL
 =========================================== */
 
-*{
-
+.landing-page, .landing-page * {
     margin:0;
-
     padding:0;
-
     box-sizing:border-box;
-
 }
 
-body{
-
+.landing-page {
     font-family:Arial, Helvetica, sans-serif;
-
     background:#f7f9fc;
-
     color:#1f2937;
-
 }
 
-a{
-
+.landing-page a {
     text-decoration:none;
-
 }
 
 .landing-page{
@@ -148,7 +138,7 @@ a{
    BUTTONS
 =========================================== */
 
-.btn-primary{
+.landing-page .btn-primary {
 
     background:#2563eb;
 
@@ -170,7 +160,7 @@ a{
 
 }
 
-.btn-primary:hover{
+.landing-page .btn-primary:hover {
 
     background:#1d4ed8;
 
