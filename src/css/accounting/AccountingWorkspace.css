@@ -7,12 +7,12 @@
 .accounting-heading-actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
 .accounting-filter,.accounting-workspace input,.accounting-workspace select,.accounting-workspace textarea{font:inherit}
 .accounting-filter{border:1px solid #dbe2ec;background:#fff;border-radius:8px;padding:10px 12px;color:#344256;font-size:12px}
-.btn-primary,.btn-secondary{border-radius:8px;padding:10px 14px;font-size:12px;font-weight:700;cursor:pointer;transition:.18s;border:1px solid transparent;white-space:nowrap}
+.accounting-workspace .btn-primary,.btn-secondary{border-radius:8px;padding:10px 14px;font-size:12px;font-weight:700;cursor:pointer;transition:.18s;border:1px solid transparent;white-space:nowrap}
 .btn-primary{background:#4f36c8;color:#fff;box-shadow:0 4px 10px rgba(79,54,200,.15)}
-.btn-primary:hover{background:#3f2aad}
+.accounting-workspace .btn-primary:hover{background:#3f2aad}
 .btn-secondary{background:#fff;color:#344256;border-color:#d9e0eb}
-.btn-secondary:hover{background:#f4f6fb;border-color:#b9c4d5}
-.btn-primary:disabled,.btn-secondary:disabled{opacity:.5;cursor:not-allowed}
+.accounting-workspace .btn-secondary:hover{background:#f4f6fb;border-color:#b9c4d5}
+.accounting-workspace .btn-primary:disabled,.accounting-workspace .btn-secondary:disabled{opacity:.5;cursor:not-allowed}
 .accounting-stat-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:18px}
 .accounting-stat{background:#fff;border:1px solid #e5eaf1;border-radius:12px;padding:17px 18px;box-shadow:0 2px 8px rgba(15,23,42,.025);min-width:0}
 .accounting-stat span{display:block;font-size:12px;color:#64748b;margin-bottom:10px}
