@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import BulkTransactionImport from "../../components/BulkTransactionImport";
 import { useLocation } from "react-router-dom";
 import {
@@ -68,6 +68,7 @@ export default function BankingWorkspace() {
   const [descriptionMatchType, setDescriptionMatchType] = useState("contains");
   const [showDescriptionFilter, setShowDescriptionFilter] = useState(false);
   const [receiptRules, setReceiptRules] = useState([]);
+  const autoReceiptPostAttempts = useRef(new Set());
   const [customerLedgerIds, setCustomerLedgerIds] = useState([]);
   const companyId = currentCompany?.id || currentCompany?.company_id;
   // Fetch complete Supabase datasets in pages; default PostgREST row cap is commonly 1,000.
@@ -100,7 +101,63 @@ export default function BankingWorkspace() {
   };
   useEffect(()=>{loadBankingData();},[companyId]);
   useEffect(()=>{if(!companyId)return;getBankReceiptKeywordRules(companyId).then(setReceiptRules).catch(error=>setNotice("Receipt rules could not load: "+error.message));},[companyId]);
-  useEffect(()=>{if(!companyId||!receiptRules.length||!transactions.length)return;const newlyRecognized=[];const updated=transactions.map(tx=>{if(tx.raw?.direction!=="Credit"||tx.raw?.matched_voucher_id||tx.ledgerId)return tx;const rule=matchBankReceiptKeyword(tx.narration,receiptRules);if(!rule)return tx;const ledger=accountLedgers.find(l=>l.id===rule.customer_ledger_id);if(!ledger)return tx;newlyRecognized.push({tx,rule,ledger});return {...tx,ledgerId:ledger.id,ledger:ledger.ledger_name,type:"Receipt from Customer",status:"To Post",receiptRule:rule};});if(!newlyRecognized.length)return;setTransactions(updated);(async()=>{for(const item of newlyRecognized){const {tx,rule,ledger}=item;const {error}=await supabase.from("bank_statement_lines").update({ledger_id:ledger.id,ledger_name:ledger.ledger_name,category:"Receipt from Customer",classification_status:"To Post"}).eq("id",tx.id).eq("company_id",companyId);if(error){setNotice("Keyword recognition save failed: "+error.message);continue;}if(rule.mode==="recognize_and_post"){try{await postBankStatementLine(companyId,{id:tx.id,bank_account_id:tx.accountId||tx.raw.bank_account_id,statement_date:tx.date||tx.raw.statement_date,reference_number:tx.reference||tx.raw.reference_number,narration:tx.narration,amount:tx.raw.amount,direction:"Credit",ledger_id:ledger.id,matched_voucher_id:tx.raw.matched_voucher_id});setTransactions(current=>current.map(row=>row.id===tx.id?{...row,status:"Posted"}:row));}catch(error){setNotice("Auto-post failed for recognized receipt: "+error.message);}}}})();},[companyId,receiptRules,transactions,accountLedgers]);
+  useEffect(() => {
+    if (!companyId || !receiptRules.length || !transactions.length || !accountLedgers.length) return;
+    const recognized = [];
+    const autoPosts = [];
+    const conflicts = [];
+    const updatedTransactions = transactions.map(tx => {
+      if (tx.raw?.direction !== "Credit" || tx.raw?.matched_voucher_id || Number(tx.raw?.amount || 0) <= 0) return tx;
+      const rule = matchBankReceiptKeyword(tx.narration, receiptRules);
+      if (!rule) return tx;
+      const ledger = accountLedgers.find(item => item.id === rule.customer_ledger_id);
+      if (!ledger) return tx;
+      if (tx.ledgerId && tx.ledgerId !== ledger.id) {
+        conflicts.push(tx);
+        return tx;
+      }
+      const needsRecognition = tx.ledgerId !== ledger.id || tx.type !== "Receipt from Customer";
+      if (needsRecognition) {
+        recognized.push({ tx, rule, ledger });
+        return { ...tx, ledgerId: ledger.id, ledger: ledger.ledger_name, type: "Receipt from Customer", status: "To Post", receiptRule: rule };
+      }
+      if (rule.mode === "recognize_and_post" && tx.status !== "Posted" && !autoReceiptPostAttempts.current.has(tx.id)) {
+        autoReceiptPostAttempts.current.add(tx.id);
+        autoPosts.push({ tx, rule, ledger });
+      }
+      return tx;
+    });
+    if (recognized.length) setTransactions(updatedTransactions);
+    if (conflicts.length) setNotice("Receipt keyword conflict detected: one or more transactions already have a different ledger assigned. Review manually; no automatic posting was done for those rows.");
+    if (!recognized.length && !autoPosts.length) return;
+    (async () => {
+      for (const item of recognized) {
+        const { tx, ledger } = item;
+        const { error } = await supabase.from("bank_statement_lines").update({
+          ledger_id: ledger.id, ledger_name: ledger.ledger_name, category: "Receipt from Customer", classification_status: "To Post"
+        }).eq("id", tx.id).eq("company_id", companyId);
+        if (error) setNotice("Keyword recognition save failed: " + error.message);
+      }
+      for (const item of autoPosts) {
+        const { tx, ledger } = item;
+        try {
+          const { error: mappingError } = await supabase.from("bank_statement_lines").update({
+            ledger_id: ledger.id, ledger_name: ledger.ledger_name, category: "Receipt from Customer", classification_status: "To Post"
+          }).eq("id", tx.id).eq("company_id", companyId);
+          if (mappingError) throw mappingError;
+          await postBankStatementLine(companyId, {
+            id: tx.id, bank_account_id: tx.accountId || tx.raw.bank_account_id,
+            statement_date: tx.date || tx.raw.statement_date, reference_number: tx.reference || tx.raw.reference_number,
+            narration: tx.narration, amount: tx.raw.amount, direction: "Credit", ledger_id: ledger.id,
+            matched_voucher_id: tx.raw.matched_voucher_id
+          });
+          setTransactions(current => current.map(row => row.id === tx.id ? { ...row, ledgerId: ledger.id, ledger: ledger.ledger_name, type: "Receipt from Customer", status: "Posted", receiptRule: item.rule } : row));
+        } catch (error) {
+          setNotice("Auto-post failed for recognized receipt " + tx.ref + ": " + error.message + ". It remains available for review.");
+        }
+      }
+    })();
+  }, [companyId, receiptRules, transactions, accountLedgers]);
   useEffect(()=>{if(!companyId)return;Promise.all([supabase.from("chart_of_accounts").select("id,ledger_name,ledger_code").eq("company_id",companyId).eq("is_active",true).order("ledger_name"),supabase.from("customers").select("ledger_id").eq("company_id",companyId)]).then(([ledgersResult,customersResult])=>{if(ledgersResult.error)setNotice(ledgersResult.error.message);else setAccountLedgers(ledgersResult.data||[]);if(customersResult.error)setNotice(customersResult.error.message);else setCustomerLedgerIds((customersResult.data||[]).map(x=>x.ledger_id).filter(Boolean));});},[companyId]);
   const saveBankAccount = async (e) => { e.preventDefault(); if(!companyId || !accountForm.bank_name.trim()) return; setAccountSaving(true); try {
     const {data:gr,error:ge}=await supabase.from("account_groups").select("id").eq("company_id",companyId).eq("group_name","Bank Accounts").limit(1); if(ge)throw ge; let groupId=gr?.[0]?.id;
