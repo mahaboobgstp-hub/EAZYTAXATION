@@ -28,6 +28,6 @@ for all to authenticated using (private.has_company_user_permission(company_id, 
 create policy bank_receipt_keyword_rules_ca_read on public.bank_receipt_keyword_rules
 for select to authenticated using (private.has_ca_company_access(company_id, false));
 create policy bank_receipt_keyword_rules_ca_write on public.bank_receipt_keyword_rules
-for all to authenticated using (private.has_ca_company_access(company_id, true));
+for all to authenticated using (private.has_ca_company_access(company_id, true)) with check (private.has_ca_company_access(company_id, true));
 grant select,insert,update,delete on public.bank_receipt_keyword_rules to authenticated;
 create index if not exists bank_receipt_keyword_rules_company_active_idx on public.bank_receipt_keyword_rules(company_id,is_active);
