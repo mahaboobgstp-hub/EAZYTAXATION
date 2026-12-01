@@ -1,8 +1,8 @@
 import { supabase } from "../supabase/supabaseClient";
 
 export const normalizeBankReceiptKeyword = value =>
-  String(value || "").toUpperCase().normalize("NFKD").replace(/[\\u0300-\\u036f]/g, "")
-    .replace(/[^A-Z0-9]+/g, " ").trim().replace(/\\s+/g, " ");
+  String(value || "").toUpperCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^A-Z0-9]+/g, " ").trim().replace(/\s+/g, " ");
 
 export async function getBankReceiptKeywordRules(companyId) {
   if (!companyId) throw new Error("Select a company first.");
