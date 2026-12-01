@@ -88,7 +88,7 @@
 .accounting-workspace .legend-income,.accounting-workspace .income-bar{background:#4169df}.accounting-workspace .legend-expense,.accounting-workspace .expense-bar{background:#7a48d6}
 .accounting-workspace .accounting-bar-chart{height:205px;display:flex;align-items:stretch;gap:12px;padding:14px 8px 0;border-bottom:1px solid #e8edf4;background:repeating-linear-gradient(to bottom,transparent 0,transparent 49px,#edf1f6 50px)}
 .accounting-workspace .chart-month{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;min-width:0}
-.accounting-workspace .accounting-workspace .chart-bars{height:174px;width:100%;display:flex;align-items:flex-end;justify-content:center;gap:4px}
+.accounting-workspace .chart-bars{height:174px;width:100%;display:flex;align-items:flex-end;justify-content:center;gap:4px}
 .accounting-workspace .chart-bar{display:block;width:min(17px,35%);min-height:0;border-radius:4px 4px 0 0;transition:height .2s ease}
 .accounting-workspace .chart-month small{font-size:10px;color:#8995a7;padding:7px 0 9px}
 .accounting-workspace .chart-footnote{font-size:10px;color:#94a3b8;margin-top:10px}
