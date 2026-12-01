@@ -143,7 +143,7 @@ export default function BankingWorkspace() {
       setParsedLines(data);
     } catch(err) { setManualError("CSV reading failed: "+(err?.message||"Unknown error")); }
   };
-  const importManualCsv = async () => {if(!companyId||!manualAccountId||!parsedLines.length)return;setManualSaving(true);try{const {error}=await supabase.from("bank_statement_lines").insert(parsedLines.map(r=>({...r,company_id:companyId,bank_account_id:manualAccountId})));if(error)throw error;setNotice(parsedLines.length+" statement transactions imported.");setShowImport(false);setImportStep(1);setParsedLines([]);setManualFile(null);}catch(e){setManualError("Import failed: "+e.message);}finally { setManualSaving(false); }
+  const importManualCsv = async () => {if(!companyId||!manualAccountId||!parsedLines.length)return;setManualSaving(true);try{const {error}=await supabase.from("bank_statement_lines").insert(parsedLines.map(r=>({...r,company_id:companyId,bank_account_id:manualAccountId})));if(error)throw error;setNotice(parsedLines.length+" statement transactions imported.");await loadBankingData();setShowImport(false);setImportStep(1);setParsedLines([]);setManualFile(null);}catch(e){setManualError("Import failed: "+e.message);}finally { setManualSaving(false); }
   };
 
   // Sidebar submenu links use query parameters to open the matching Banking workspace.
@@ -208,7 +208,7 @@ export default function BankingWorkspace() {
   const saveReceiptKeywordAction = async (mode) => {
     const keyword=descriptionFilter.trim(), ledgerId=bulkReceiptLedger;
     if(!keyword||!ledgerId){setNotice("Enter a Description keyword and select a customer ledger first.");return;}
-    const currentMatches=transactions.filter(tx=>tx.raw?.direction==="Credit"&&!tx.raw?.matched_voucher_id&&String(tx.narration||"").toLowerCase().includes(keyword.toLowerCase()));
+    const normText=value=>String(value||"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();const normalizedKeyword=normText(keyword);const currentMatches=transactions.filter(tx=>tx.raw?.direction==="Credit"&&!tx.raw?.matched_voucher_id&&(descriptionMatchType==="exact"?normText(tx.narration)===normalizedKeyword:normText(tx.narration).includes(normalizedKeyword)));
     if(!currentMatches.length){setNotice("No unposted credit transactions match this keyword in the current statement.");return;}
     try{const rule=await saveBankReceiptKeywordRule(companyId,keyword,ledgerId,mode,descriptionMatchType);const target=accountLedgers.find(x=>x.id===ledgerId);let updated=0,posted=0,failures=[];
       for(const tx of currentMatches){const {error}=await supabase.from("bank_statement_lines").update({ledger_id:ledgerId,ledger_name:target?.ledger_name||null,classification_status:"To Post",category:"Receipt from Customer"}).eq("id",tx.id).eq("company_id",companyId);if(error)throw error;updated++;if(mode==="recognize_and_post"){try{await postBankStatementLine(companyId,{id:tx.id,bank_account_id:tx.accountId||tx.raw.bank_account_id,statement_date:tx.date||tx.raw.statement_date,reference_number:tx.reference||tx.raw.reference_number,narration:tx.narration,amount:tx.raw.amount,direction:"Credit",ledger_id:ledgerId,matched_voucher_id:tx.raw.matched_voucher_id});posted++;}catch(e){failures.push(e.message);}}}
