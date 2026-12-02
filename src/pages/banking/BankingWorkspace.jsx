@@ -6,7 +6,7 @@ import {
   FiPlus, FiRefreshCw, FiSearch, FiDownload, FiCheck, FiX, FiLink,
   FiMoreVertical, FiCalendar, FiChevronDown, FiSliders, FiCheckCircle,
   FiAlertCircle, FiClock, FiCreditCard, FiFileText, FiSettings,
-  FiArrowRight, FiZap, FiEye, FiFilter
+  FiArrowRight, FiZap, FiEye, FiFilter, FiTrash2
 } from "react-icons/fi";
 import { useCompany } from "../../context/CompanyContext";
 import { supabase } from "../../supabase/supabaseClient";
@@ -42,6 +42,8 @@ export default function BankingWorkspace() {
 
   const [transactions, setTransactions] = useState([]);
   const [selected, setSelected] = useState([]);
+  const [deleteConfirm, setDeleteConfirm] = useState(null);
+  const [deletingIds, setDeletingIds] = useState([]);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("All Transactions");
   const [account, setAccount] = useState("");
@@ -185,6 +187,8 @@ export default function BankingWorkspace() {
     return matchesSearch && matchesFilter;
   }), [transactions, search, filter]);
 
+  const selectedPostableCount = transactions.filter(row => selected.includes(row.id) && !["Posted","Journal Posted","Check Duplicate","Needs Review"].includes(row.status) && !row.raw?.matched_voucher_id).length;
+
   const updateTransaction = async (id,key,value) => {
     setTransactions(rows=>rows.map(row=>row.id===id?{...row,[key]:value}:row));
     if(key==="type"){
@@ -200,7 +204,7 @@ export default function BankingWorkspace() {
   const postSelected = async () => {
     if (!companyId || !selected.length) return;
     setNotice("Posting selected bank transactions...");
-    const selectedRows = transactions.filter(row => selected.includes(row.id));
+    const selectedRows = transactions.filter(row => selected.includes(row.id) && !["Posted","Journal Posted","Check Duplicate","Needs Review"].includes(row.status) && !row.raw?.matched_voucher_id);
     let posted = 0, journalPosted = 0, checkDuplicates = 0, failures = [];
     for (const row of selectedRows) {
       try {
@@ -213,6 +217,38 @@ export default function BankingWorkspace() {
     await loadBankingData();
     setSelected([]);
     setNotice(posted + " new voucher(s) posted; " + journalPosted + " linked to existing journal voucher(s); " + checkDuplicates + " flagged for duplicate review." + (failures.length ? " Failed: " + failures.slice(0,3).join(" | ") : ""));
+  };
+  const requestDeleteTransactions = ids => {
+    const uniqueIds = [...new Set(ids || [])];
+    if (!uniqueIds.length) return;
+    setDeleteConfirm({ ids: uniqueIds });
+  };
+  const deleteSelectedTransactions = async () => {
+    const ids = deleteConfirm?.ids || [];
+    if (!companyId || !ids.length || deletingIds.length) return;
+    setDeletingIds(ids);
+    try {
+      const { data: currentRows, error: checkError } = await supabase.from("bank_statement_lines")
+        .select("id,matched_voucher_id,classification_status")
+        .eq("company_id", companyId).in("id", ids);
+      if (checkError) throw checkError;
+      if ((currentRows || []).length !== ids.length) throw new Error("Some selected transactions could not be verified. Refresh the list and try again.");
+      const protectedRows = (currentRows || []).filter(row => row.matched_voucher_id || ["Posted", "Journal Posted"].includes(row.classification_status));
+      if (protectedRows.length) throw new Error("One or more selected transactions are already linked to accounting vouchers. Remove those selections; linked transactions cannot be deleted here.");
+      const { data: deletedRows, error: deleteError } = await supabase.from("bank_statement_lines").delete()
+        .eq("company_id", companyId).in("id", ids).is("matched_voucher_id", null)
+        .not("classification_status", "in", '("Posted","Journal Posted")').select("id");
+      if (deleteError) throw deleteError;
+      if ((deletedRows || []).length !== ids.length) throw new Error("Only " + (deletedRows || []).length + " of " + ids.length + " transactions were deleted. Refresh the list to verify the remaining records.");
+      setSelected(rows => rows.filter(id => !ids.includes(id)));
+      setDeleteConfirm(null);
+      await loadBankingData();
+      setNotice(ids.length + " bank statement transaction(s) deleted. Accounting vouchers were not deleted.");
+    } catch (error) {
+      setNotice("Could not delete bank statement transaction(s): " + error.message);
+    } finally {
+      setDeletingIds([]);
+    }
   };
   const rememberTransactionRule = row => { if(!row.ledgerId||!row.narration?.trim()) {setNotice("Select an accounting ledger before saving a rule.");return;} setRuleEditor({row,ruleId:null,matchType:"contains",matchValue:row.partyName||row.narration,mode:"recognize"}); };
   const editTransactionRule = row => {if(!row.intelligence?.ruleId){setNotice("Saved rule details could not be found. Refresh the transactions and try again.");return;}setRuleEditor({row,ruleId:row.intelligence.ruleId,matchType:row.intelligence.ruleMatchType||"contains",matchValue:row.intelligence.ruleMatchValue||"",mode:row.intelligence.autoPost?"auto_post":"recognize"});};
@@ -261,6 +297,7 @@ export default function BankingWorkspace() {
     }
   };
   const toggleSelected = id => setSelected(rows => rows.includes(id) ? rows.filter(x => x !== id) : [...rows, id]);
+  const toggleSelectedMany = ids => setSelected(rows => ids.every(id => rows.includes(id)) ? rows.filter(id => !ids.includes(id)) : [...new Set([...rows, ...ids])]);
 
   return <main className="banking-page">
     <div className="banking-breadcrumb">Accounting <span>/</span> Banking <span>/</span> {tab}</div>
@@ -276,6 +313,8 @@ export default function BankingWorkspace() {
       {["Overview", "Transactions", "Reconciliation", "Bank Accounts", "Settings"].map(item => <button key={item} className={tab === item ? "active" : ""} onClick={() => setTab(item)}>{item}</button>)}
     </nav>
     {ruleEditor && <div className="bank-modal-backdrop"><section className="bank-import-modal" role="dialog" aria-modal="true" aria-labelledby="bank-rule-modal-title"><div className="bank-modal-heading"><div><h2 id="bank-rule-modal-title">{ruleEditor.ruleId?"Edit Classification Rule":"Save Classification Rule"}</h2><p>Define the transaction pattern and how matching transactions should be posted.</p></div><button type="button" className="bank-icon-button" onClick={()=>setRuleEditor(null)}><FiX/></button></div><form className="bank-account-form" onSubmit={saveTransactionRule}><label>Match condition<select value={ruleEditor.matchType} onChange={e=>setRuleEditor({...ruleEditor,matchType:e.target.value})}><option value="contains">Contains keyword</option><option value="exact">Exact narration</option></select></label><label>Keyword / narration<input required minLength="3" value={ruleEditor.matchValue} onChange={e=>setRuleEditor({...ruleEditor,matchValue:e.target.value})} placeholder="e.g. ENMAX"/></label><label>Transaction type<select value={ruleEditor.row.type} onChange={e=>setRuleEditor({...ruleEditor,row:{...ruleEditor.row,type:e.target.value}})}>{categories.filter(x=>x!=="Unclassified").map(x=><option key={x} value={x}>{x}</option>)}</select></label><label>Accounting ledger<select required value={ruleEditor.row.ledgerId} onChange={e=>setRuleEditor({...ruleEditor,row:{...ruleEditor.row,ledgerId:e.target.value}})}><option value="">Select ledger...</option>{accountLedgers.map(l=><option key={l.id} value={l.id}>{l.ledger_name}{l.ledger_code?" ("+l.ledger_code+")":""}</option>)}</select></label><label>Posting behaviour<select value={ruleEditor.mode} onChange={e=>setRuleEditor({...ruleEditor,mode:e.target.value})}><option value="recognize">Post Manually</option><option value="auto_post">Post Automatically</option></select></label><div className="bank-modal-actions"><button type="button" className="bank-btn bank-btn-light" onClick={()=>setRuleEditor(null)}>Cancel</button>{ruleEditor.ruleId?<button type="submit" name="postingMode" value={ruleEditor.mode} className="bank-btn bank-btn-primary" disabled={ruleSaving}>{ruleSaving?"Saving...":"Save Changes"}</button>:<><button type="submit" name="postingMode" value="recognize" className="bank-btn bank-btn-light" disabled={ruleSaving}>Post Manually</button><button type="submit" name="postingMode" value="auto_post" className="bank-btn bank-btn-primary" disabled={ruleSaving}>Post Automatically</button></>}</div></form></section></div>}
+
+    {deleteConfirm && <div className="bank-modal-backdrop"><section className="bank-import-modal bank-delete-modal" role="dialog" aria-modal="true" aria-labelledby="bank-delete-title"><div className="bank-modal-heading"><div><h2 id="bank-delete-title">Delete {deleteConfirm.ids.length} transaction{deleteConfirm.ids.length===1?"":"s"}?</h2><p>This permanently removes the selected bank statement line{deleteConfirm.ids.length===1?"":"s"} from this company.</p></div><button type="button" className="bank-icon-button" disabled={deletingIds.length>0} onClick={()=>setDeleteConfirm(null)}><FiX/></button></div><div className="bank-delete-warning"><FiAlertCircle/><span>Only unposted and unmatched statement lines can be deleted. Linked accounting vouchers are protected and will never be deleted by this action.</span></div><div className="bank-modal-actions"><button type="button" className="bank-btn bank-btn-light" disabled={deletingIds.length>0} onClick={()=>setDeleteConfirm(null)}>Cancel</button><button type="button" className="bank-btn bank-btn-danger" disabled={deletingIds.length>0} onClick={deleteSelectedTransactions}><FiTrash2/>{deletingIds.length?"Deleting...":"Delete Transactions"}</button></div></section></div>}
 
     {notice && <div className="banking-notice"><FiCheckCircle/><span>{notice}</span><button onClick={() => setNotice("")}><FiX/></button></div>}
 
@@ -305,10 +344,10 @@ export default function BankingWorkspace() {
     </section>}
 
     {tab === "Transactions" && <section className="banking-content">
-      <div className="banking-section-title"><div><h2>Bank Transactions – Classify & Post</h2><p>Review imported statement lines and map each transaction to the correct accounting entry.</p></div><div className="banking-heading-actions"><button className="bank-btn bank-btn-light" onClick={() => setNotice("Auto-classification preview completed. Review the suggested categories before posting.")}><FiZap/> Auto-Classify</button><button className="bank-btn bank-btn-primary" disabled={!selected.length} onClick={postSelected}><FiCheck/> Post Selected ({selected.length})</button></div></div>
+      <div className="banking-section-title"><div><h2>Bank Transactions – Classify & Post</h2><p>Review imported statement lines and map each transaction to the correct accounting entry.</p></div><div className="banking-heading-actions"><button className="bank-btn bank-btn-light" onClick={() => setNotice("Auto-classification preview completed. Review the suggested categories before posting.")}><FiZap/> Auto-Classify</button><button className="bank-btn bank-btn-light" disabled={!selected.length || deletingIds.length>0} onClick={()=>requestDeleteTransactions(selected)}><FiTrash2/> Delete Selected ({selected.length})</button><button className="bank-btn bank-btn-primary" disabled={!selectedPostableCount || deletingIds.length>0} onClick={postSelected}><FiCheck/> Post Selected ({selectedPostableCount})</button></div></div>
       <div className="bank-filter-bar"><select value={account} onChange={e=>setAccount(e.target.value)}><option value="">All Bank Accounts</option>{realAccounts.map(a=><option key={a.id} value={a.id}>{a.bank_name} {a.account_number_masked||""}</option>)}</select><label className="bank-date-filter"><FiCalendar/><span>01 Apr 2025 – 11 Jul 2026</span><FiChevronDown/></label><select value={filter} onChange={e => setFilter(e.target.value)}><option>All Transactions</option><option>Unclassified</option><option>To Post</option><option>Posted</option><option>Journal Posted</option><option>Check Duplicate</option><option>Needs Review</option></select><label className="bank-search"><FiSearch/><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search narration, amount..."/></label></div>
       <div className="banking-status-tabs"><button className="active">All ({transactions.length})</button><button onClick={() => setFilter("Unclassified")}>Unclassified ({transactions.filter(x=>x.status==="Unclassified").length})</button><button onClick={() => setFilter("To Post")}>To Post ({transactions.filter(x=>x.status==="To Post").length})</button><button onClick={() => setFilter("Posted")}>Posted ({transactions.filter(x=>x.status==="Posted").length})</button><button onClick={() => setFilter("Journal Posted")}>Journal Posted ({transactions.filter(x=>x.status==="Journal Posted").length})</button><button onClick={() => setFilter("Check Duplicate")}>Check Duplicate ({transactions.filter(x=>x.status==="Check Duplicate").length})</button></div>
-      <section className="bank-card"><TransactionTable rows={visibleTransactions} selected={selected} onToggle={toggleSelected} onChange={updateTransaction} rememberRule={rememberTransactionRule} editRule={editTransactionRule} removeRule={removeTransactionRule} onPost={postOneTransaction} postingIds={postingIds} ledgers={accountLedgers}/></section>
+      <section className="bank-card"><TransactionTable rows={visibleTransactions} selected={selected} onToggle={toggleSelected} onToggleAll={toggleSelectedMany} onDeleteRow={row=>requestDeleteTransactions([row.id])} deletingIds={deletingIds} onChange={updateTransaction} rememberRule={rememberTransactionRule} editRule={editTransactionRule} removeRule={removeTransactionRule} onPost={postOneTransaction} postingIds={postingIds} ledgers={accountLedgers}/></section>
       <p className="banking-footnote"><FiAlertCircle/> Save a classification rule first. Manual rules require clicking Post in the Status column; Auto-Post rules are reserved for eligible matches.</p>
     </section>}
 
@@ -346,7 +385,7 @@ export default function BankingWorkspace() {
 }
 
 function Metric({icon,label,value,hint,tone="blue"}) { return <article className="bank-metric"><div className={"bank-metric-icon "+tone}>{icon}</div><div className="bank-metric-copy"><span>{label}</span><strong>{value}</strong><small className={tone}>{hint}</small></div></article>; }
-function TransactionTable({rows,selected=[],onToggle,onChange,rememberRule,editRule,removeRule,onPost,postingIds=[],compact=false,ledgers=[]}) {
+function TransactionTable({rows,selected=[],onToggle,onToggleAll,onDeleteRow,deletingIds=[],onChange,rememberRule,editRule,removeRule,onPost,postingIds=[],compact=false,ledgers=[]}) {
   const [openFilter,setOpenFilter]=useState("");
   const [openRuleMenu,setOpenRuleMenu]=useState("");
   const [columnFilters,setColumnFilters]=useState({dateFrom:"",dateTo:"",descriptionMode:"contains",description:"",reference:"",amountDirection:"all",amountMin:"",amountMax:"",type:"",ledger:"",intelligence:"",status:[]});
@@ -379,6 +418,8 @@ function TransactionTable({rows,selected=[],onToggle,onChange,rememberRule,editR
     return true;
   }),[rows,columnFilters]);
   const clearFilters=()=>setColumnFilters({dateFrom:"",dateTo:"",descriptionMode:"contains",description:"",reference:"",amountDirection:"all",amountMin:"",amountMax:"",type:"",ledger:"",intelligence:"",status:""});
+  const selectableRows=filteredRows.filter(row=>!["Posted","Journal Posted"].includes(row.status)&&!row.raw?.matched_voucher_id);
+  const allSelectableSelected=selectableRows.length>0&&selectableRows.every(row=>selected.includes(row.id));
   const filterButton=(key,label)=><button type="button" className={"bank-column-filter-button "+(openFilter===key?"active":"") } aria-label={"Filter "+label} title={"Filter "+label} onClick={()=>setOpenFilter(current=>current===key?"":key)}><FiFilter/></button>;
   const input=(label,key,placeholder="",type="text")=><label className="bank-column-filter-field"><span>{label}</span><input type={type} value={columnFilters[key]} placeholder={placeholder} onChange={e=>setColumnFilter(key,e.target.value)}/></label>;
   const filterPanel=()=>!compact&&openFilter?<div className="bank-column-filter-panel">
@@ -399,7 +440,7 @@ function TransactionTable({rows,selected=[],onToggle,onChange,rememberRule,editR
   return <div className="bank-transactions-filter-shell">
     {!compact&&<div className="bank-column-filter-toolbar"><span>{filteredRows.length.toLocaleString("en-IN")} of {rows.length.toLocaleString("en-IN")} transactions</span>{activeFilterCount>0&&<><span className="bank-filter-active-count">{activeFilterCount} active filter{activeFilterCount===1?"":"s"}</span><button type="button" className="bank-clear-filters" onClick={clearFilters}>Clear all filters</button></>}</div>}
     {filterPanel()}
-    <div className="bank-table-wrap"><table className="bank-table bank-transactions-table"><thead><tr>{!compact&&<th><input type="checkbox" aria-label="Select all"/></th>}<th><span className="bank-filter-heading">Date {!compact&&filterButton("date","Date")}</span></th><th><span className="bank-filter-heading">Narration / Description {!compact&&filterButton("description","Description")}</span></th><th><span className="bank-filter-heading">Bank Ref. {!compact&&filterButton("reference","Bank Reference")}</span></th><th><span className="bank-filter-heading">Amount (₹) {!compact&&filterButton("amount","Amount")}</span></th><th><span className="bank-filter-heading">Type / Purpose {!compact&&filterButton("type","Type / Purpose")}</span></th><th><span className="bank-filter-heading">Accounting Mapping {!compact&&filterButton("ledger","Accounting Ledger")}</span></th><th><span className="bank-filter-heading">Intelligence Suggestion {!compact&&filterButton("intelligence","Intelligence")}</span></th><th><span className="bank-filter-heading">Status {!compact&&filterButton("status","Status")}</span></th></tr></thead><tbody>{filteredRows.map(row=><tr key={row.id}>{!compact&&<td><input type="checkbox" checked={selected.includes(row.id)} disabled={["Posted","Journal Posted","Check Duplicate","Needs Review"].includes(row.status)} onChange={()=>onToggle?.(row.id)} aria-label={"Select "+row.narration}/></td>}<td>{row.date}</td><td><strong>{row.narration}</strong></td><td>{row.ref}</td><td className={row.amount<0?"bank-negative":"bank-positive"}>{row.amount<0?"−":"+"}{money(row.amount)}</td><td>{compact?row.type:<select value={row.type} onChange={e=>onChange?.(row.id,"type",e.target.value)}>{categories.map(x=><option key={x}>{x}</option>)}</select>}</td><td>{compact?row.ledger:<select className="bank-ledger-input" value={row.ledgerId||""} onChange={e=>onChange?.(row.id,"ledgerId",e.target.value)}><option value="">Select ledger...</option>{ledgers.map(l=><option key={l.id} value={l.id}>{l.ledger_name}{l.ledger_code? " ("+l.ledger_code+")":""}</option>)}</select>}</td><td>{!compact&&row.intelligence?.ledger&&!row.ledgerId?<div className="bank-intelligence-suggestion"><small>Suggest: {row.intelligence.ledger.ledger_name} · {Math.round(row.intelligence.confidence*100)}%<br/>{row.intelligence.source}</small><button type="button" className="bank-btn bank-btn-small bank-btn-light" onClick={()=>onChange?.(row.id,"ledgerId",row.intelligence.ledger.id)}>Use Suggestion</button></div>:!compact&&row.ledgerId?(row.intelligence?.autoApply&&row.intelligence?.ruleMatchValue?<div className="bank-rule-menu-wrap"><button type="button" className="bank-btn bank-btn-small bank-btn-light bank-rule-saved-button" onClick={()=>setOpenRuleMenu(current=>current===row.id?"":row.id)}>Rule Saved <FiMoreVertical/></button>{openRuleMenu===row.id&&<div className="bank-rule-menu"><button type="button" onClick={()=>{setOpenRuleMenu("");editRule?.(row);}}>Edit Rule</button><button type="button" className="danger" onClick={()=>{setOpenRuleMenu("");removeRule?.(row);}}>Remove Rule</button></div>}</div>:<button type="button" className="bank-btn bank-btn-small bank-btn-light" onClick={()=>rememberRule?.(row)}>Save Rule</button>):null}</td><td>{row.status==="To Post"&&!compact?<button type="button" className="bank-btn bank-btn-small bank-btn-primary" disabled={postingIds.includes(row.id)} onClick={()=>onPost?.(row)}>{postingIds.includes(row.id)?"Posting...":"Post"}</button>:<span className={"bank-status "+row.status.toLowerCase().replaceAll(" ","-")}>{row.status}</span>}</td></tr>)}</tbody></table>{!filteredRows.length&&<div className="bank-empty">No transactions match your filters.</div>}</div>
+    <div className="bank-table-wrap"><table className="bank-table bank-transactions-table"><thead><tr>{!compact&&<th><input type="checkbox" checked={allSelectableSelected} disabled={!selectableRows.length} onChange={()=>onToggleAll?.(selectableRows.map(row=>row.id))} aria-label="Select all deletable transactions" title="Select all unposted and unmatched transactions in this filtered list"/></th>}<th><span className="bank-filter-heading">Date {!compact&&filterButton("date","Date")}</span></th><th><span className="bank-filter-heading">Narration / Description {!compact&&filterButton("description","Description")}</span></th><th><span className="bank-filter-heading">Bank Ref. {!compact&&filterButton("reference","Bank Reference")}</span></th><th><span className="bank-filter-heading">Amount (₹) {!compact&&filterButton("amount","Amount")}</span></th><th><span className="bank-filter-heading">Type / Purpose {!compact&&filterButton("type","Type / Purpose")}</span></th><th><span className="bank-filter-heading">Accounting Mapping {!compact&&filterButton("ledger","Accounting Ledger")}</span></th><th><span className="bank-filter-heading">Intelligence Suggestion {!compact&&filterButton("intelligence","Intelligence")}</span></th><th><span className="bank-filter-heading">Status {!compact&&filterButton("status","Status")}</span></th>{!compact&&<th>Action</th>}</tr></thead><tbody>{filteredRows.map(row=><tr key={row.id}>{!compact&&<td><input type="checkbox" checked={selected.includes(row.id)} disabled={["Posted","Journal Posted"].includes(row.status)||Boolean(row.raw?.matched_voucher_id)} onChange={()=>onToggle?.(row.id)} aria-label={"Select "+row.narration}/></td>}<td>{row.date}</td><td><strong>{row.narration}</strong></td><td>{row.ref}</td><td className={row.amount<0?"bank-negative":"bank-positive"}>{row.amount<0?"−":"+"}{money(row.amount)}</td><td>{compact?row.type:<select value={row.type} onChange={e=>onChange?.(row.id,"type",e.target.value)}>{categories.map(x=><option key={x}>{x}</option>)}</select>}</td><td>{compact?row.ledger:<select className="bank-ledger-input" value={row.ledgerId||""} onChange={e=>onChange?.(row.id,"ledgerId",e.target.value)}><option value="">Select ledger...</option>{ledgers.map(l=><option key={l.id} value={l.id}>{l.ledger_name}{l.ledger_code? " ("+l.ledger_code+")":""}</option>)}</select>}</td><td>{!compact&&row.intelligence?.ledger&&!row.ledgerId?<div className="bank-intelligence-suggestion"><small>Suggest: {row.intelligence.ledger.ledger_name} · {Math.round(row.intelligence.confidence*100)}%<br/>{row.intelligence.source}</small><button type="button" className="bank-btn bank-btn-small bank-btn-light" onClick={()=>onChange?.(row.id,"ledgerId",row.intelligence.ledger.id)}>Use Suggestion</button></div>:!compact&&row.ledgerId?(row.intelligence?.autoApply&&row.intelligence?.ruleMatchValue?<div className="bank-rule-menu-wrap"><button type="button" className="bank-btn bank-btn-small bank-btn-light bank-rule-saved-button" onClick={()=>setOpenRuleMenu(current=>current===row.id?"":row.id)}>Rule Saved <FiMoreVertical/></button>{openRuleMenu===row.id&&<div className="bank-rule-menu"><button type="button" onClick={()=>{setOpenRuleMenu("");editRule?.(row);}}>Edit Rule</button><button type="button" className="danger" onClick={()=>{setOpenRuleMenu("");removeRule?.(row);}}>Remove Rule</button></div>}</div>:<button type="button" className="bank-btn bank-btn-small bank-btn-light" onClick={()=>rememberRule?.(row)}>Save Rule</button>):null}</td><td>{row.status==="To Post"&&!compact?<button type="button" className="bank-btn bank-btn-small bank-btn-primary" disabled={postingIds.includes(row.id)} onClick={()=>onPost?.(row)}>{postingIds.includes(row.id)?"Posting...":"Post"}</button>:<span className={"bank-status "+row.status.toLowerCase().replaceAll(" ","-")}>{row.status}</span>}</td>{!compact&&<td><button type="button" className="bank-delete-row" disabled={deletingIds.includes(row.id)||["Posted","Journal Posted"].includes(row.status)||Boolean(row.raw?.matched_voucher_id)} onClick={()=>onDeleteRow?.(row)} aria-label={"Delete "+row.narration} title={row.raw?.matched_voucher_id||["Posted","Journal Posted"].includes(row.status)?"Linked accounting transactions cannot be deleted":"Delete bank statement transaction"}><FiTrash2/></button></td>}</tr>)}</tbody></table>{!filteredRows.length&&<div className="bank-empty">No transactions match your filters.</div>}</div>
   </div>;
 }
 function FiBookOpenIcon(){return <FiFileText/>;}
