@@ -101,8 +101,8 @@ export function downloadCustomerStatementPdf({ company = {}, ledger, fromDate, t
     pdf.setTextColor(...navy);pdf.text(values[0],xs[0]+1.2,y+3.8);
     pdf.text(pdf.splitTextToSize(values[1],col[1]-2).slice(0,1),xs[1]+1.2,y+3.8);
     pdf.text(pdf.splitTextToSize(values[2],col[2]-2).slice(0,1),xs[2]+1.2,y+3.8);
-    pdf.setTextColor(amount(line.debit)?red:muted);pdf.text(values[3],xs[3]+col[3]-1.2,y+3.8,{align:"right"});
-    pdf.setTextColor(amount(line.credit)?green:muted);pdf.text(values[4],xs[4]+col[4]-1.2,y+3.8,{align:"right"});
+    pdf.setTextColor(...(amount(line.debit)?red:muted));pdf.text(values[3],xs[3]+col[3]-1.2,y+3.8,{align:"right"});
+    pdf.setTextColor(...(amount(line.credit)?green:muted));pdf.text(values[4],xs[4]+col[4]-1.2,y+3.8,{align:"right"});
     pdf.setTextColor(...navy);pdf.text(values[5],xs[5]+col[5]-1.2,y+3.8,{align:"right"});
     y+=rowH;
   });
