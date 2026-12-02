@@ -96,7 +96,33 @@ export function downloadCustomerStatementPdf({ company = {}, ledger, fromDate, t
     running += amount(line.debit)-amount(line.credit);
     if(index%2===0){pdf.setFillColor(250,251,253);pdf.rect(margin,y,contentW,rowH,"F");}
     pdf.setDrawColor(...rule);pdf.setLineWidth(.12);pdf.line(margin,y+rowH,margin+contentW,y+rowH);
-    const values=[dateLabel(voucher.voucher_date),clean(voucher.voucher_number),clean(line.line_narration||voucher.narration||voucher.voucher_type||"Accounting entry"),amount(line.debit)?money(line.debit):"—",amount(line.credit)?money(line.credit):"—",(running<0?"-":"")+money(Math.abs(running))];
+    const voucherType = String(voucher.voucher_type || "").trim().toLowerCase();
+    const sourceModule = String(voucher.source_module || "").trim().toLowerCase();
+    const voucherNumber = clean(voucher.voucher_number);
+    const narration = clean(line.line_narration || voucher.narration || "");
+    let particulars = clean(line.line_narration || voucher.narration || voucher.voucher_type || "Accounting entry");
+
+    const isSalesInvoice = sourceModule === "sales" || voucherType === "sales" || /^SI-/i.test(voucherNumber);
+    const isReceipt = amount(line.credit) > 0 && (
+      voucherType === "receipt" ||
+      sourceModule === "bank" ||
+      /^SRC-BAN-/i.test(voucherNumber) ||
+      /payment received|bank deposit|deposit transfer|neft|rtgs/i.test(narration)
+    );
+
+    if (isSalesInvoice) {
+      const invoiceNumber = clean(
+        voucher.reference_number ||
+        voucher.invoice_number ||
+        voucher.source_reference ||
+        voucherNumber.replace(/^SI-/i, "")
+      );
+      particulars = "Sales Invoice - " + invoiceNumber;
+    } else if (isReceipt) {
+      particulars = "Payment received";
+    }
+
+    const values=[dateLabel(voucher.voucher_date),voucherNumber,particulars,amount(line.debit)?money(line.debit):"—",amount(line.credit)?money(line.credit):"—",(running<0?"-":"")+money(Math.abs(running))];
     pdf.setFont("helvetica","normal");pdf.setFontSize(5.5);
     pdf.setTextColor(...navy);pdf.text(values[0],xs[0]+1.2,y+3.8);
     pdf.text(pdf.splitTextToSize(values[1],col[1]-2).slice(0,1),xs[1]+1.2,y+3.8);
