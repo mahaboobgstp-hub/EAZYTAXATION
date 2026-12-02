@@ -78,3 +78,24 @@
 .bank-delete-warning{display:flex;align-items:flex-start;gap:10px;margin-top:18px;padding:13px;border:1px solid #f4d5a5;border-radius:8px;background:#fff9ed;color:#80551a;font-size:12px;line-height:1.55}
 .bank-delete-warning svg{flex:0 0 auto;margin-top:2px;font-size:16px}
 .bank-delete-modal{max-width:520px}
+
+
+.bank-duplicate-review-modal{max-width:900px}
+.bank-duplicate-review-list{display:flex;flex-direction:column;gap:13px;margin-top:18px;max-height:52vh;overflow:auto;padding-right:3px}
+.bank-duplicate-group{border:1px solid #e5e8ef;border-radius:10px;padding:13px;background:#fff}
+.bank-duplicate-group-heading{display:flex;justify-content:space-between;gap:12px;align-items:center;font-size:12px;color:#34415a}
+.bank-duplicate-group-heading span{font-size:10px;color:#7e8799}
+.bank-duplicate-group-description{font-size:11px;font-weight:650;color:#34415a;margin-top:9px;overflow-wrap:anywhere}
+.bank-duplicate-group-amount{font-size:10px;color:#69758a;margin:4px 0 10px}
+.bank-duplicate-row{display:flex;align-items:center;gap:11px;padding:10px;border-radius:8px;margin-top:7px;font-size:10px}
+.bank-duplicate-row>div{display:flex;flex-direction:column;gap:4px;min-width:0}
+.bank-duplicate-row strong{font-size:10px;color:#34415a;overflow-wrap:anywhere}
+.bank-duplicate-row small{font-size:9px;color:#788397;overflow-wrap:anywhere}
+.bank-duplicate-keep{background:#f0faf5;border:1px solid #d7efe1}
+.bank-duplicate-remove{background:#fff8ed;border:1px solid #f1dfbd;cursor:pointer}
+.bank-duplicate-remove input{width:16px;height:16px;accent-color:#b7791f;flex:0 0 auto}
+.bank-duplicate-state{display:inline-flex;align-items:center;gap:5px;font-size:9px;font-weight:800;letter-spacing:.04em;white-space:nowrap}
+.bank-duplicate-keep .bank-duplicate-state{color:#168653}
+.bank-duplicate-remove .bank-duplicate-state{color:#9a641a}
+.bank-duplicate-protected-note{font-size:10px;color:#80551a;margin:12px 0 0}
+@media(max-width:700px){.bank-duplicate-group-heading{align-items:flex-start;flex-direction:column;gap:4px}.bank-duplicate-row{align-items:flex-start;flex-wrap:wrap}.bank-duplicate-row>div{width:100%;padding-left:26px}}
