@@ -4,6 +4,7 @@ const amount = value => Number(value || 0);
 const money = value => amount(value).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const clean = value => String(value || "").replace(/[\\r\\n]+/g, " ").trim();
 const dateLabel = value => value ? new Date(value + "T00:00:00").toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }) : "—";
+const rgb = value => Array.isArray(value) ? value : [parseInt(value.slice(1,3),16), parseInt(value.slice(3,5),16), parseInt(value.slice(5,7),16)];
 
 export function downloadCustomerStatementPdf({ company = {}, ledger, fromDate, toDate, vouchers = [], lines = [], groups = [] }) {
   if (!ledger) throw new Error("Select a ledger before downloading its statement.");
@@ -69,7 +70,7 @@ export function downloadCustomerStatementPdf({ company = {}, ledger, fromDate, t
       ["TOTAL CREDITS","₹ "+money(creditTotal),"Receipts / credits",[232,246,240],green],
       ["CLOSING BALANCE","₹ "+money(Math.abs(closing)),closing<0?"Cr":"Dr",[255,244,232],[166,90,20]]
     ];
-    cards.forEach((c,i)=>{const x=margin+i*(cardW+cardGap);pdf.setFillColor(...c[3]);pdf.roundedRect(x,cardY,cardW,cardH,1.5,1.5,"F");pdf.setFont("helvetica","bold");pdf.setFontSize(5.2);pdf.setTextColor(...muted);pdf.text(c[0],x+2,cardY+4);pdf.setFontSize(8.1);pdf.setTextColor(...c[4]);pdf.text(c[1],x+2,cardY+10);pdf.setFont("helvetica","normal");pdf.setFontSize(5.3);pdf.setTextColor(...muted);pdf.text(c[2],x+2,cardY+15);});
+    cards.forEach((c,i)=>{const x=margin+i*(cardW+cardGap);pdf.setFillColor(...c[3]);pdf.roundedRect(x,cardY,cardW,cardH,1.5,1.5,"F");pdf.setFont("helvetica","bold");pdf.setFontSize(5.2);pdf.setTextColor(...muted);pdf.text(c[0],x+2,cardY+4);pdf.setFontSize(8.1);pdf.setTextColor(...rgb(c[4]));pdf.text(c[1],x+2,cardY+10);pdf.setFont("helvetica","normal");pdf.setFontSize(5.3);pdf.setTextColor(...muted);pdf.text(c[2],x+2,cardY+15);});
     y += cardH + 7;
     drawTableHeader();
   };
