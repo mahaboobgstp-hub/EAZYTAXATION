@@ -285,9 +285,9 @@ export default function BankingWorkspace() {
       const normalizeDescription = value => String(value || "")
         .normalize("NFKC")
         .toLowerCase()
-        .replace(/[^\\p{L}\\p{N}]+/gu, " ")
+        .replace(/[^\p{L}\p{N}]+/gu, " ")
         .trim()
-        .replace(/\\s+/g, " ");
+        .replace(/\s+/g, " ");
       for (const row of candidates) {
         const raw = row.raw || {};
         const date = String(raw.statement_date || row.date || "").slice(0, 10);
