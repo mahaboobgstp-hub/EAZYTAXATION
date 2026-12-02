@@ -279,69 +279,71 @@ export default function BankingWorkspace() {
     setNotice("Found " + duplicateGroups + " duplicate group(s). " + duplicateIds.length + " unposted duplicate transaction(s) have been selected for review. " + (protectedDuplicates ? protectedDuplicates + " posted/linked duplicate(s) were protected. Review the selected rows, then choose Delete Selected." : "Review the selected rows, then choose Delete Selected."));
   };
   const openRemoveDuplicateWorkflow = () => {
-    const candidates = account ? transactions.filter(row => row.accountId === account) : transactions;
-    const groups = new Map();
-    const normalizeDescription = value => String(value || "")
-      .normalize("NFKC")
-      .toLowerCase()
-      .replace(/[^\p{L}\p{N}]+/gu, " ")
-      .trim()
-      .replace(/\s+/g, " ");
-    for (const row of candidates) {
-      const raw = row.raw || {};
-      const date = String(raw.statement_date || row.date || "").slice(0, 10);
-      const description = normalizeDescription(raw.narration || row.narration || row.description);
-      const amountValue = Number(raw.amount ?? Math.abs(Number(row.amount) || 0));
-      const amountPaise = Math.round(Math.abs(amountValue) * 100);
-      const direction = String(raw.direction || (Number(row.amount) < 0 ? "Debit" : "Credit")).toLowerCase();
-      if (!date || !description || !Number.isFinite(amountValue)) continue;
-      const key = JSON.stringify([row.accountId || raw.bank_account_id || "", date, description, direction, amountPaise]);
-      if (!groups.has(key)) groups.set(key, []);
-      groups.get(key).push(row);
-    }
-    const isProtected = row => Boolean(row.raw?.matched_voucher_id) || ["Posted", "Journal Posted"].includes(row.status);
-    const compareAge = (a, b) => {
-      const aCreated = a.raw?.created_at ? new Date(a.raw.created_at).getTime() : NaN;
-      const bCreated = b.raw?.created_at ? new Date(b.raw.created_at).getTime() : NaN;
-      if (Number.isFinite(aCreated) && Number.isFinite(bCreated) && aCreated !== bCreated) return aCreated - bCreated;
-      return String(a.id).localeCompare(String(b.id));
-    };
-    const reviewGroups = [];
-    let duplicateGroups = 0;
-    let protectedOnlyGroups = 0;
-    for (const [key, group] of groups.entries()) {
-      if (group.length < 2) continue;
-      duplicateGroups++;
-      const protectedRows = group.filter(isProtected).sort(compareAge);
-      const unpostedRows = group.filter(row => !isProtected(row)).sort(compareAge);
-      if (!unpostedRows.length) {
-        protectedOnlyGroups++;
-        continue;
+    try {
+      const candidates = account ? transactions.filter(row => row.accountId === account) : transactions;
+      const groups = new Map();
+      const normalizeDescription = value => String(value || "")
+        .normalize("NFKC")
+        .toLowerCase()
+        .replace(/[^\\p{L}\\p{N}]+/gu, " ")
+        .trim()
+        .replace(/\\s+/g, " ");
+      for (const row of candidates) {
+        const raw = row.raw || {};
+        const date = String(raw.statement_date || row.date || "").slice(0, 10);
+        const description = normalizeDescription(raw.narration || row.narration || row.description);
+        const amountText = raw.amount ?? Math.abs(Number(row.amount) || 0);
+        const amountValue = typeof amountText === "number" ? amountText : Number(String(amountText).replace(/,/g, ""));
+        const amountPaise = Math.round(Math.abs(amountValue) * 100);
+        const direction = String(raw.direction || row.direction || (Number(row.amount) < 0 ? "Debit" : "Credit")).toLowerCase();
+        if (!date || !description || !Number.isFinite(amountValue)) continue;
+        const key = JSON.stringify([row.accountId || raw.bank_account_id || "", date, description, direction, amountPaise]);
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key).push(row);
       }
-      const keepRows = protectedRows.length ? protectedRows : unpostedRows.slice(0, 1);
-      const removableRows = protectedRows.length ? unpostedRows : unpostedRows.slice(1);
-      if (!removableRows.length) continue;
-      const first = group[0];
-      reviewGroups.push({
-        key,
-        date: first.date || first.raw?.statement_date || "",
-        narration: first.narration || first.description || first.raw?.narration || "Bank transaction",
-        amount: first.raw?.amount ?? Math.abs(Number(first.amount) || 0),
-        direction: first.raw?.direction || (Number(first.amount) < 0 ? "Debit" : "Credit"),
-        accountName: realAccounts.find(item => item.id === first.accountId)?.bank_name || "Bank account",
-        keepRows,
-        removableRows
-      });
+      const isProtected = row => Boolean(row.raw?.matched_voucher_id) || ["Posted", "Journal Posted"].includes(row.status);
+      const compareAge = (a, b) => {
+        const aCreated = a.raw?.created_at ? new Date(a.raw.created_at).getTime() : NaN;
+        const bCreated = b.raw?.created_at ? new Date(b.raw.created_at).getTime() : NaN;
+        if (Number.isFinite(aCreated) && Number.isFinite(bCreated) && aCreated !== bCreated) return aCreated - bCreated;
+        const aId = Number(a.id), bId = Number(b.id);
+        if (Number.isFinite(aId) && Number.isFinite(bId) && aId !== bId) return aId - bId;
+        return String(a.id).localeCompare(String(b.id));
+      };
+      const reviewGroups = [];
+      let duplicateGroups = 0;
+      let protectedOnlyGroups = 0;
+      for (const [key, group] of groups.entries()) {
+        if (group.length < 2) continue;
+        duplicateGroups++;
+        const protectedRows = group.filter(isProtected).sort(compareAge);
+        const unpostedRows = group.filter(row => !isProtected(row)).sort(compareAge);
+        if (!unpostedRows.length) {
+          protectedOnlyGroups++;
+          continue;
+        }
+        const keepRows = protectedRows.length ? protectedRows : unpostedRows.slice(0, 1);
+        const removableRows = protectedRows.length ? unpostedRows : unpostedRows.slice(1);
+        if (!removableRows.length) continue;
+        const first = group[0];
+        reviewGroups.push({
+          key,
+          date: first.date || first.raw?.statement_date || "",
+          narration: first.narration || first.description || first.raw?.narration || "Bank transaction",
+          amount: first.raw?.amount ?? Math.abs(Number(first.amount) || 0),
+          direction: first.raw?.direction || first.direction || (Number(first.amount) < 0 ? "Debit" : "Credit"),
+          accountName: realAccounts.find(item => item.id === first.accountId)?.bank_name || realAccounts.find(item => item.id === first.accountId)?.account_name || "Bank account",
+          keepRows,
+          removableRows
+        });
+      }
+      const removableIds = reviewGroups.flatMap(group => group.removableRows.map(row => row.id));
+      setSelectedDuplicateIds(removableIds);
+      setDuplicateReview({ groups: reviewGroups, protectedOnlyGroups, duplicateGroups, scannedCount: candidates.length });
+    } catch (error) {
+      console.error("SYD remove-duplicates scan failed:", error);
+      setNotice("Could not scan duplicate transactions: " + (error?.message || "Unexpected error"));
     }
-    const removableIds = reviewGroups.flatMap(group => group.removableRows.map(row => row.id));
-    if (!removableIds.length) {
-      setNotice(duplicateGroups
-        ? "Found " + duplicateGroups + " duplicate group(s), but " + protectedOnlyGroups + " group(s) contain only posted or voucher-linked transactions. No posted transactions can be removed through this workflow."
-        : "No duplicate transactions found using bank account, date, description, direction and amount.");
-      return;
-    }
-    setDuplicateReview({ groups: reviewGroups, protectedOnlyGroups });
-    setSelectedDuplicateIds(removableIds);
   };
   const toggleDuplicateRemoval = id => {
     setSelectedDuplicateIds(ids => ids.includes(id) ? ids.filter(value => value !== id) : [...ids, id]);
@@ -450,14 +452,15 @@ export default function BankingWorkspace() {
     {duplicateReview && <div className="bank-modal-backdrop"><section className="bank-import-modal bank-duplicate-review-modal" role="dialog" aria-modal="true" aria-labelledby="bank-duplicate-review-title">
       <div className="bank-modal-heading"><div><h2 id="bank-duplicate-review-title">Remove Duplicate Transactions</h2><p>Review matching groups. Posted vouchers are retained; only unposted, unmatched copies can be selected for removal.</p></div><button type="button" className="bank-icon-button" onClick={()=>setDuplicateReview(null)}><FiX/></button></div>
       <div className="bank-delete-warning"><FiAlertCircle/><span>Matching uses the same bank account, transaction date, normalized narration, debit/credit direction and amount. Check each group before continuing; two genuine payments can sometimes have identical details.</span></div>
+      <div className="bank-duplicate-review-summary">{duplicateReview.duplicateGroups} duplicate group(s) found across {duplicateReview.scannedCount} transaction(s). {selectedDuplicateIds.length} unposted transaction(s) selected for removal.</div>
       <div className="bank-duplicate-review-list">
-        {duplicateReview.groups.map((group,index)=><section className="bank-duplicate-group" key={group.key}>
+        {duplicateReview.groups.length ? duplicateReview.groups.map((group,index)=><section className="bank-duplicate-group" key={group.key}>
           <div className="bank-duplicate-group-heading"><strong>Duplicate Group {index+1}</strong><span>{group.accountName} · {group.date}</span></div>
           <div className="bank-duplicate-group-description">{group.narration}</div>
           <div className="bank-duplicate-group-amount">{group.direction} · {money(group.amount)}</div>
           {group.keepRows.map(row=><div className="bank-duplicate-row bank-duplicate-keep" key={row.id}><span className="bank-duplicate-state"><FiCheckCircle/> KEEP</span><div><strong>{row.narration || row.description || "Bank transaction"}</strong><small>{row.date} · {row.status}{row.raw?.matched_voucher_id ? " · Voucher linked" : ""}{row.raw?.matched_voucher_id ? " · "+row.raw.matched_voucher_id : ""}</small></div></div>)}
           {group.removableRows.map(row=><label className="bank-duplicate-row bank-duplicate-remove" key={row.id}><input type="checkbox" checked={selectedDuplicateIds.includes(row.id)} onChange={()=>toggleDuplicateRemoval(row.id)}/><span className="bank-duplicate-state"><FiTrash2/> REMOVE</span><div><strong>{row.narration || row.description || "Bank transaction"}</strong><small>{row.date} · {row.status} · Not linked to a voucher</small></div></label>)}
-        </section>)}
+        </section>) : <div className="bank-duplicate-empty"><FiSearch/><strong>No removable duplicate groups found</strong><span>SYD scanned {duplicateReview.scannedCount} loaded transaction(s). Try All Bank Accounts or check that duplicate entries have the same date, narration, debit/credit direction and amount.</span></div>}
       </div>
       {duplicateReview.protectedOnlyGroups>0&&<p className="bank-duplicate-protected-note">{duplicateReview.protectedOnlyGroups} additional duplicate group(s) contain only posted or voucher-linked transactions and are excluded.</p>}
       <div className="bank-modal-actions"><button type="button" className="bank-btn bank-btn-light" onClick={()=>setDuplicateReview(null)}>Cancel</button><button type="button" className="bank-btn bank-btn-danger" disabled={!selectedDuplicateIds.length} onClick={confirmDuplicateRemovalSelection}><FiTrash2/> Continue ({selectedDuplicateIds.length})</button></div>
