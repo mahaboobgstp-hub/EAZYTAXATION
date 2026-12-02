@@ -21,20 +21,3 @@
 .bank-template-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:12px 0 14px}.bank-template-actions small{font-size:10px;color:#7e8799;line-height:1.5;max-width:500px}
 
 .real-bank-account{border-top:3px solid #7047e8;background:linear-gradient(180deg,#fbfaff 0,#fff 38%)}.real-bank-logo{background:#eee8ff;color:#6540d6;border:1px solid #ded2ff}.bank-account-tile.real-bank-account:hover{transform:translateY(-2px);box-shadow:0 8px 24px #1c294012}.bank-account-actions button+button{padding-left:10px}.banking-page .bank-transactions-table select.bank-ledger-input{min-width:190px}
-
-/* Banking page restoration override: protect controls and dense transaction layout
-   from app-wide element styles. Scoped intentionally to this workspace only. */
-.banking-page .bank-btn,.banking-page .banking-tabs button,.banking-page .banking-status-tabs button,.banking-page .banking-settings-tabs button,.banking-page .bank-text-button,.banking-page .bank-icon-button,.banking-page .bank-picker button,.banking-page .bank-method,.banking-page .bank-account-actions button{appearance:none!important;font-family:inherit!important;cursor:pointer!important;box-sizing:border-box!important}
-.banking-page .bank-btn{border:1px solid transparent!important;border-radius:8px!important;padding:10px 14px!important;font-size:12px!important;font-weight:700!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;gap:8px!important;line-height:1.25!important;text-decoration:none!important}
-.banking-page .bank-btn-primary{background:var(--bank-purple)!important;color:#fff!important}
-.banking-page .bank-btn-light{background:#fff!important;color:#364056!important;border-color:#dfe3ec!important}
-.banking-page .banking-tabs,.banking-page .banking-status-tabs,.banking-page .banking-settings-tabs{display:flex!important;align-items:center!important;flex-wrap:nowrap!important}
-.banking-page .banking-tabs button,.banking-page .banking-status-tabs button,.banking-page .banking-settings-tabs button{background:transparent!important;border:0!important;border-bottom:2px solid transparent!important;border-radius:0!important;color:#657086!important;padding:0 0 12px!important;font-size:12px!important;font-weight:650!important;line-height:1.3!important}
-.banking-page .banking-tabs button.active,.banking-page .banking-status-tabs button.active,.banking-page .banking-settings-tabs button.active{color:var(--bank-purple)!important;border-bottom-color:var(--bank-purple)!important}
-.banking-page .bank-filter-bar select,.banking-page .bank-recon-controls select,.banking-page .bank-transactions-table select{appearance:auto!important;background-color:#fff!important;color:#39445a!important;border:1px solid #dfe3ec!important;border-radius:7px!important;font-family:inherit!important;font-size:11px!important;box-sizing:border-box!important}
-.banking-page .bank-transactions-table th{background:#f7f8fc!important;color:#667187!important;font-size:10px!important;font-weight:750!important;padding:11px 12px!important;white-space:nowrap!important}
-.banking-page .bank-transactions-table td{padding:10px 11px!important;font-size:10px!important;border-bottom:1px solid #eff1f5!important;vertical-align:middle!important}
-.banking-page .bank-transactions-table tbody tr:hover{background:#fafbff!important}
-.banking-page .bank-transactions-table input[type="checkbox"]{accent-color:var(--bank-purple)!important}
-.banking-page .bank-table-wrap{display:block!important;width:100%!important;overflow-x:auto!important}
-.banking-page .bank-transactions-table{min-width:1100px!important}
