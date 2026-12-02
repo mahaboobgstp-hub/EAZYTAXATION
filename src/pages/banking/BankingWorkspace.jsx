@@ -98,7 +98,7 @@ export default function BankingWorkspace() {
   };
   useEffect(()=>{loadBankingData();},[companyId]);
   useEffect(()=>{if(!companyId)return;const pending=transactions.filter(row=>row.intelligence?.autoPost&&row.status==="To Post"&&row.ledgerId&&!autoPostingIds.includes(row.id));if(!pending.length)return;setAutoPostingIds(ids=>[...ids,...pending.map(row=>row.id)]);(async()=>{for(const row of pending){try{const result=await postBankStatementLine(companyId,{id:row.id,bank_account_id:row.accountId||row.raw.bank_account_id,statement_date:row.date||row.raw.statement_date,reference_number:row.reference||row.raw.reference_number,narration:row.narration||row.description,amount:row.raw.amount,direction:row.raw.direction,ledger_id:row.ledgerId,matched_voucher_id:row.raw.matched_voucher_id});const status=result?.status||"Posted";setTransactions(list=>list.map(item=>item.id===row.id?{...item,status,raw:{...item.raw,matched_voucher_id:result?.voucherId||item.raw.matched_voucher_id}}:item));}catch(error){setTransactions(list=>list.map(item=>item.id===row.id?{...item,status:"Needs Review"}:item));setNotice("Auto-Post stopped for "+(row.narration||row.id)+": "+error.message);}}})();},[companyId,transactions,autoPostingIds]);
-  useEffect(()=>{if(!companyId)return;supabase.from("chart_of_accounts").select("id,ledger_name,ledger_code").eq("company_id",companyId).eq("is_active",true).order("ledger_name").then(({data,error})=>{if(error)setNotice(error.message);else setAccountLedgers(data||[]);});},[companyId]);
+  useEffect(()=>{if(!companyId)return;supabase.from("chart_of_accounts").select("id,ledger_name,ledger_code,opening_balance,opening_balance_type").eq("company_id",companyId).eq("is_active",true).order("ledger_name").then(({data,error})=>{if(error)setNotice(error.message);else setAccountLedgers(data||[]);});},[companyId]);
   const saveBankAccount = async (e) => { e.preventDefault(); if(!companyId || !accountForm.bank_name.trim()) return; setAccountSaving(true); try {
     const {data:gr,error:ge}=await supabase.from("account_groups").select("id").eq("company_id",companyId).eq("group_name","Bank Accounts").limit(1); if(ge)throw ge; let groupId=gr?.[0]?.id;
     if(!groupId){const {data:ng,error:ne}=await supabase.from("account_groups").insert({company_id:companyId,group_name:"Bank Accounts",group_code:"BANK_ACCOUNTS",account_nature:"Asset",normal_balance:"Debit",statement_classification:"Balance Sheet"}).select("id").single();if(ne)throw ne;groupId=ng.id;}
@@ -165,6 +165,19 @@ export default function BankingWorkspace() {
     setTab(tabMap[requestedTab] || "Overview");
   }, [location.search]);
 
+  const bankBalanceSummary = useMemo(() => {
+    const accountIds = new Set(realAccounts.map(item => item.id));
+    const openingBalance = realAccounts.reduce((total, bank) => {
+      const ledger = accountLedgers.find(item => item.id === bank.ledger_id);
+      const value = Number(ledger?.opening_balance || 0);
+      const signedOpening = String(ledger?.opening_balance_type || "Debit").toLowerCase() === "credit" ? -value : value;
+      return total + signedOpening;
+    }, 0);
+    const bankLines = transactions.filter(row => accountIds.has(row.accountId));
+    const totalCredits = bankLines.reduce((total, row) => total + (String(row.raw?.direction || row.direction).toLowerCase() === "credit" ? Math.abs(Number(row.raw?.amount ?? row.amount) || 0) : 0), 0);
+    const totalDebits = bankLines.reduce((total, row) => total + (String(row.raw?.direction || row.direction).toLowerCase() === "debit" ? Math.abs(Number(row.raw?.amount ?? row.amount) || 0) : 0), 0);
+    return { openingBalance, totalCredits, totalDebits, closingBalance: openingBalance + totalCredits - totalDebits };
+  }, [realAccounts, accountLedgers, transactions]);
   const visibleTransactions = useMemo(() => transactions.filter(row => {
     const matchesSearch = !search || [row.narration, row.ref, row.ledger].join(" ").toLowerCase().includes(search.toLowerCase());
     const matchesFilter = filter === "All Transactions" || row.status === filter;
@@ -272,6 +285,15 @@ export default function BankingWorkspace() {
         <Metric icon={<FiClock/>} label="Pending Reconciliation" value={transactions.filter(x=>x.status!=="Posted").length} hint="Imported" tone="pink"/>
         <Metric icon={<FiCheckCircle/>} label="Last Import" value={transactions.length} hint="Loaded" tone="green"/>
       </div>
+      <section className="bank-balance-summary" aria-label="Bank balance summary">
+        <div className="bank-balance-summary-heading"><div><h2>Bank Balance Summary</h2><p>Consolidated across all connected bank accounts and imported transactions</p></div></div>
+        <div className="bank-balance-metrics">
+          <Metric icon={<FiArrowDownLeft/>} label="Opening Balance" value={money(bankBalanceSummary.openingBalance)} hint="Bank ledger opening balances" tone="blue"/>
+          <Metric icon={<FiArrowDownLeft/>} label="Total Credits" value={money(bankBalanceSummary.totalCredits)} hint="Imported credit transactions" tone="green"/>
+          <Metric icon={<FiArrowUpRight/>} label="Total Debits" value={money(bankBalanceSummary.totalDebits)} hint="Imported debit transactions" tone="orange"/>
+          <Metric icon={<FiCreditCard/>} label="Calculated Closing Balance" value={money(bankBalanceSummary.closingBalance)} hint="Opening + Credits − Debits" tone="purple"/>
+        </div>
+      </section>
       <div className="banking-overview-grid">
         <section className="bank-card bank-accounts-card"><div className="bank-card-heading"><div><h2>Bank Accounts ({realAccounts.length})</h2><p>Your saved business accounts</p></div><button className="bank-text-button" onClick={() => setTab("Bank Accounts")}>View all <FiArrowRight/></button></div>
           <div className="bank-table-wrap"><table className="bank-table"><thead><tr><th>Bank Account</th><th>Account No.</th><th>Bank Type</th><th>Transactions</th><th>Action</th></tr></thead><tbody>{realAccounts.map(row=><tr key={row.id}><td><strong>{row.bank_name}</strong></td><td>{row.account_number_masked||"—"}</td><td>{row.account_type||"Bank Account"}</td><td>{transactions.filter(t=>t.accountId===row.id).length}</td><td><button className="bank-text-button" onClick={()=>{setAccount(row.id);setTab("Transactions");}}>View transactions</button></td></tr>)}</tbody></table>{!realAccounts.length&&<div className="bank-empty">No saved bank accounts yet. Add a bank account to get started.</div>}</div>
