@@ -43,6 +43,8 @@ export default function BankingWorkspace() {
   const [transactions, setTransactions] = useState([]);
   const [selected, setSelected] = useState([]);
   const [deleteConfirm, setDeleteConfirm] = useState(null);
+  const [duplicateReview, setDuplicateReview] = useState(null);
+  const [selectedDuplicateIds, setSelectedDuplicateIds] = useState([]);
   const [deletingIds, setDeletingIds] = useState([]);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("All Transactions");
@@ -218,10 +220,10 @@ export default function BankingWorkspace() {
     setSelected([]);
     setNotice(posted + " new voucher(s) posted; " + journalPosted + " linked to existing journal voucher(s); " + checkDuplicates + " flagged for duplicate review." + (failures.length ? " Failed: " + failures.slice(0,3).join(" | ") : ""));
   };
-  const requestDeleteTransactions = ids => {
+  const requestDeleteTransactions = (ids, mode = "manual") => {
     const uniqueIds = [...new Set(ids || [])];
     if (!uniqueIds.length) return;
-    setDeleteConfirm({ ids: uniqueIds });
+    setDeleteConfirm({ ids: uniqueIds, mode });
   };
   const findAndSelectDuplicateTransactions = () => {
     const candidates = account
@@ -275,6 +277,84 @@ export default function BankingWorkspace() {
       return;
     }
     setNotice("Found " + duplicateGroups + " duplicate group(s). " + duplicateIds.length + " unposted duplicate transaction(s) have been selected for review. " + (protectedDuplicates ? protectedDuplicates + " posted/linked duplicate(s) were protected. Review the selected rows, then choose Delete Selected." : "Review the selected rows, then choose Delete Selected."));
+  };
+  const openRemoveDuplicateWorkflow = () => {
+    const candidates = account ? transactions.filter(row => row.accountId === account) : transactions;
+    const groups = new Map();
+    const normalizeDescription = value => String(value || "")
+      .normalize("NFKC")
+      .toLowerCase()
+      .replace(/[^\\p{L}\\p{N}]+/gu, " ")
+      .trim()
+      .replace(/\\s+/g, " ");
+    for (const row of candidates) {
+      const raw = row.raw || {};
+      const date = String(raw.statement_date || row.date || "").slice(0, 10);
+      const description = normalizeDescription(raw.narration || row.narration || row.description);
+      const amountValue = Number(raw.amount ?? Math.abs(Number(row.amount) || 0));
+      const amountPaise = Math.round(Math.abs(amountValue) * 100);
+      const direction = String(raw.direction || (Number(row.amount) < 0 ? "Debit" : "Credit")).toLowerCase();
+      if (!date || !description || !Number.isFinite(amountValue)) continue;
+      const key = JSON.stringify([row.accountId || raw.bank_account_id || "", date, description, direction, amountPaise]);
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(row);
+    }
+    const isProtected = row => Boolean(row.raw?.matched_voucher_id) || ["Posted", "Journal Posted"].includes(row.status);
+    const compareAge = (a, b) => {
+      const aCreated = a.raw?.created_at ? new Date(a.raw.created_at).getTime() : NaN;
+      const bCreated = b.raw?.created_at ? new Date(b.raw.created_at).getTime() : NaN;
+      if (Number.isFinite(aCreated) && Number.isFinite(bCreated) && aCreated !== bCreated) return aCreated - bCreated;
+      return String(a.id).localeCompare(String(b.id));
+    };
+    const reviewGroups = [];
+    let duplicateGroups = 0;
+    let protectedOnlyGroups = 0;
+    for (const [key, group] of groups.entries()) {
+      if (group.length < 2) continue;
+      duplicateGroups++;
+      const protectedRows = group.filter(isProtected).sort(compareAge);
+      const unpostedRows = group.filter(row => !isProtected(row)).sort(compareAge);
+      if (!unpostedRows.length) {
+        protectedOnlyGroups++;
+        continue;
+      }
+      const keepRows = protectedRows.length ? protectedRows : unpostedRows.slice(0, 1);
+      const removableRows = protectedRows.length ? unpostedRows : unpostedRows.slice(1);
+      if (!removableRows.length) continue;
+      const first = group[0];
+      reviewGroups.push({
+        key,
+        date: first.date || first.raw?.statement_date || "",
+        narration: first.narration || first.description || first.raw?.narration || "Bank transaction",
+        amount: first.raw?.amount ?? Math.abs(Number(first.amount) || 0),
+        direction: first.raw?.direction || (Number(first.amount) < 0 ? "Debit" : "Credit"),
+        accountName: realAccounts.find(item => item.id === first.accountId)?.bank_name || "Bank account",
+        keepRows,
+        removableRows
+      });
+    }
+    const removableIds = reviewGroups.flatMap(group => group.removableRows.map(row => row.id));
+    if (!removableIds.length) {
+      setNotice(duplicateGroups
+        ? "Found " + duplicateGroups + " duplicate group(s), but " + protectedOnlyGroups + " group(s) contain only posted or voucher-linked transactions. No posted transactions can be removed through this workflow."
+        : "No duplicate transactions found using bank account, date, description, direction and amount.");
+      return;
+    }
+    setDuplicateReview({ groups: reviewGroups, protectedOnlyGroups });
+    setSelectedDuplicateIds(removableIds);
+  };
+  const toggleDuplicateRemoval = id => {
+    setSelectedDuplicateIds(ids => ids.includes(id) ? ids.filter(value => value !== id) : [...ids, id]);
+  };
+  const confirmDuplicateRemovalSelection = () => {
+    const allowedIds = new Set((duplicateReview?.groups || []).flatMap(group => group.removableRows.map(row => row.id)));
+    const ids = selectedDuplicateIds.filter(id => allowedIds.has(id));
+    if (!ids.length) {
+      setNotice("Select at least one unposted duplicate transaction to remove.");
+      return;
+    }
+    setDuplicateReview(null);
+    requestDeleteTransactions(ids, "duplicate");
   };
   const deleteSelectedTransactions = async () => {
     const ids = deleteConfirm?.ids || [];
@@ -367,7 +447,22 @@ export default function BankingWorkspace() {
     </nav>
     {ruleEditor && <div className="bank-modal-backdrop"><section className="bank-import-modal" role="dialog" aria-modal="true" aria-labelledby="bank-rule-modal-title"><div className="bank-modal-heading"><div><h2 id="bank-rule-modal-title">{ruleEditor.ruleId?"Edit Classification Rule":"Save Classification Rule"}</h2><p>Define the transaction pattern and how matching transactions should be posted.</p></div><button type="button" className="bank-icon-button" onClick={()=>setRuleEditor(null)}><FiX/></button></div><form className="bank-account-form" onSubmit={saveTransactionRule}><label>Match condition<select value={ruleEditor.matchType} onChange={e=>setRuleEditor({...ruleEditor,matchType:e.target.value})}><option value="contains">Contains keyword</option><option value="exact">Exact narration</option></select></label><label>Keyword / narration<input required minLength="3" value={ruleEditor.matchValue} onChange={e=>setRuleEditor({...ruleEditor,matchValue:e.target.value})} placeholder="e.g. ENMAX"/></label><label>Transaction type<select value={ruleEditor.row.type} onChange={e=>setRuleEditor({...ruleEditor,row:{...ruleEditor.row,type:e.target.value}})}>{categories.filter(x=>x!=="Unclassified").map(x=><option key={x} value={x}>{x}</option>)}</select></label><label>Accounting ledger<select required value={ruleEditor.row.ledgerId} onChange={e=>setRuleEditor({...ruleEditor,row:{...ruleEditor.row,ledgerId:e.target.value}})}><option value="">Select ledger...</option>{accountLedgers.map(l=><option key={l.id} value={l.id}>{l.ledger_name}{l.ledger_code?" ("+l.ledger_code+")":""}</option>)}</select></label><label>Posting behaviour<select value={ruleEditor.mode} onChange={e=>setRuleEditor({...ruleEditor,mode:e.target.value})}><option value="recognize">Post Manually</option><option value="auto_post">Post Automatically</option></select></label><div className="bank-modal-actions"><button type="button" className="bank-btn bank-btn-light" onClick={()=>setRuleEditor(null)}>Cancel</button>{ruleEditor.ruleId?<button type="submit" name="postingMode" value={ruleEditor.mode} className="bank-btn bank-btn-primary" disabled={ruleSaving}>{ruleSaving?"Saving...":"Save Changes"}</button>:<><button type="submit" name="postingMode" value="recognize" className="bank-btn bank-btn-light" disabled={ruleSaving}>Post Manually</button><button type="submit" name="postingMode" value="auto_post" className="bank-btn bank-btn-primary" disabled={ruleSaving}>Post Automatically</button></>}</div></form></section></div>}
 
-    {deleteConfirm && <div className="bank-modal-backdrop"><section className="bank-import-modal bank-delete-modal" role="dialog" aria-modal="true" aria-labelledby="bank-delete-title"><div className="bank-modal-heading"><div><h2 id="bank-delete-title">Delete {deleteConfirm.ids.length} transaction{deleteConfirm.ids.length===1?"":"s"}?</h2><p>This permanently removes the selected bank statement line{deleteConfirm.ids.length===1?"":"s"} from this company.</p></div><button type="button" className="bank-icon-button" disabled={deletingIds.length>0} onClick={()=>setDeleteConfirm(null)}><FiX/></button></div><div className="bank-delete-warning"><FiAlertCircle/><span>Only unposted and unmatched statement lines can be deleted. Linked accounting vouchers are protected and will never be deleted by this action.</span></div><div className="bank-modal-actions"><button type="button" className="bank-btn bank-btn-light" disabled={deletingIds.length>0} onClick={()=>setDeleteConfirm(null)}>Cancel</button><button type="button" className="bank-btn bank-btn-danger" disabled={deletingIds.length>0} onClick={deleteSelectedTransactions}><FiTrash2/>{deletingIds.length?"Deleting...":"Delete Transactions"}</button></div></section></div>}
+    {duplicateReview && <div className="bank-modal-backdrop"><section className="bank-import-modal bank-duplicate-review-modal" role="dialog" aria-modal="true" aria-labelledby="bank-duplicate-review-title">
+      <div className="bank-modal-heading"><div><h2 id="bank-duplicate-review-title">Remove Duplicate Transactions</h2><p>Review matching groups. Posted vouchers are retained; only unposted, unmatched copies can be selected for removal.</p></div><button type="button" className="bank-icon-button" onClick={()=>setDuplicateReview(null)}><FiX/></button></div>
+      <div className="bank-delete-warning"><FiAlertCircle/><span>Matching uses the same bank account, transaction date, normalized narration, debit/credit direction and amount. Check each group before continuing; two genuine payments can sometimes have identical details.</span></div>
+      <div className="bank-duplicate-review-list">
+        {duplicateReview.groups.map((group,index)=><section className="bank-duplicate-group" key={group.key}>
+          <div className="bank-duplicate-group-heading"><strong>Duplicate Group {index+1}</strong><span>{group.accountName} · {group.date}</span></div>
+          <div className="bank-duplicate-group-description">{group.narration}</div>
+          <div className="bank-duplicate-group-amount">{group.direction} · {money(group.amount)}</div>
+          {group.keepRows.map(row=><div className="bank-duplicate-row bank-duplicate-keep" key={row.id}><span className="bank-duplicate-state"><FiCheckCircle/> KEEP</span><div><strong>{row.narration || row.description || "Bank transaction"}</strong><small>{row.date} · {row.status}{row.raw?.matched_voucher_id ? " · Voucher linked" : ""}{row.raw?.matched_voucher_id ? " · "+row.raw.matched_voucher_id : ""}</small></div></div>)}
+          {group.removableRows.map(row=><label className="bank-duplicate-row bank-duplicate-remove" key={row.id}><input type="checkbox" checked={selectedDuplicateIds.includes(row.id)} onChange={()=>toggleDuplicateRemoval(row.id)}/><span className="bank-duplicate-state"><FiTrash2/> REMOVE</span><div><strong>{row.narration || row.description || "Bank transaction"}</strong><small>{row.date} · {row.status} · Not linked to a voucher</small></div></label>)}
+        </section>)}
+      </div>
+      {duplicateReview.protectedOnlyGroups>0&&<p className="bank-duplicate-protected-note">{duplicateReview.protectedOnlyGroups} additional duplicate group(s) contain only posted or voucher-linked transactions and are excluded.</p>}
+      <div className="bank-modal-actions"><button type="button" className="bank-btn bank-btn-light" onClick={()=>setDuplicateReview(null)}>Cancel</button><button type="button" className="bank-btn bank-btn-danger" disabled={!selectedDuplicateIds.length} onClick={confirmDuplicateRemovalSelection}><FiTrash2/> Continue ({selectedDuplicateIds.length})</button></div>
+    </section></div>}
+    {deleteConfirm && <div className="bank-modal-backdrop"><section className="bank-import-modal bank-delete-modal" role="dialog" aria-modal="true" aria-labelledby="bank-delete-title"><div className="bank-modal-heading"><div><h2 id="bank-delete-title">{deleteConfirm.mode === "duplicate" ? "Remove " : "Delete "}{deleteConfirm.ids.length} transaction{deleteConfirm.ids.length===1?"":"s"}?</h2><p>{deleteConfirm.mode === "duplicate" ? "Only the selected unposted duplicate bank statement lines will be removed." : "This permanently removes the selected bank statement line" + (deleteConfirm.ids.length===1?"":"s") + " from this company."}</p></div><button type="button" className="bank-icon-button" disabled={deletingIds.length>0} onClick={()=>setDeleteConfirm(null)}><FiX/></button></div><div className="bank-delete-warning"><FiAlertCircle/><span>Only unposted and unmatched statement lines can be deleted. Linked accounting vouchers are protected and will never be deleted by this action.</span></div><div className="bank-modal-actions"><button type="button" className="bank-btn bank-btn-light" disabled={deletingIds.length>0} onClick={()=>setDeleteConfirm(null)}>Cancel</button><button type="button" className="bank-btn bank-btn-danger" disabled={deletingIds.length>0} onClick={deleteSelectedTransactions}><FiTrash2/>{deletingIds.length?"Deleting...":deleteConfirm.mode === "duplicate" ? "Remove Duplicates" : "Delete Transactions"}</button></div></section></div>}
 
     {notice && <div className="banking-notice"><FiCheckCircle/><span>{notice}</span><button onClick={() => setNotice("")}><FiX/></button></div>}
 
@@ -397,7 +492,7 @@ export default function BankingWorkspace() {
     </section>}
 
     {tab === "Transactions" && <section className="banking-content">
-      <div className="banking-section-title"><div><h2>Bank Transactions – Classify & Post</h2><p>Review imported statement lines and map each transaction to the correct accounting entry.</p></div><div className="banking-heading-actions"><button className="bank-btn bank-btn-light" onClick={() => setNotice("Auto-classification preview completed. Review the suggested categories before posting.")}><FiZap/> Auto-Classify</button><button className="bank-btn bank-btn-light" disabled={!transactions.length || deletingIds.length>0} onClick={findAndSelectDuplicateTransactions}><FiSearch/> Find Duplicates</button><button className="bank-btn bank-btn-light" disabled={!selected.length || deletingIds.length>0} onClick={()=>requestDeleteTransactions(selected)}><FiTrash2/> Delete Selected ({selected.length})</button><button className="bank-btn bank-btn-primary" disabled={!selectedPostableCount || deletingIds.length>0} onClick={postSelected}><FiCheck/> Post Selected ({selectedPostableCount})</button></div></div>
+      <div className="banking-section-title"><div><h2>Bank Transactions – Classify & Post</h2><p>Review imported statement lines and map each transaction to the correct accounting entry.</p></div><div className="banking-heading-actions"><button className="bank-btn bank-btn-light" onClick={() => setNotice("Auto-classification preview completed. Review the suggested categories before posting.")}><FiZap/> Auto-Classify</button><button className="bank-btn bank-btn-light" disabled={!transactions.length || deletingIds.length>0} onClick={findAndSelectDuplicateTransactions}><FiSearch/> Find Duplicates</button><button className="bank-btn bank-btn-light" disabled={!transactions.length || deletingIds.length>0} onClick={openRemoveDuplicateWorkflow}><FiTrash2/> Remove Duplicates</button><button className="bank-btn bank-btn-light" disabled={!selected.length || deletingIds.length>0} onClick={()=>requestDeleteTransactions(selected)}><FiTrash2/> Delete Selected ({selected.length})</button><button className="bank-btn bank-btn-primary" disabled={!selectedPostableCount || deletingIds.length>0} onClick={postSelected}><FiCheck/> Post Selected ({selectedPostableCount})</button></div></div>
       <div className="bank-filter-bar"><select value={account} onChange={e=>setAccount(e.target.value)}><option value="">All Bank Accounts</option>{realAccounts.map(a=><option key={a.id} value={a.id}>{a.bank_name} {a.account_number_masked||""}</option>)}</select><label className="bank-date-filter"><FiCalendar/><span>01 Apr 2025 – 11 Jul 2026</span><FiChevronDown/></label><select value={filter} onChange={e => setFilter(e.target.value)}><option>All Transactions</option><option>Unclassified</option><option>To Post</option><option>Posted</option><option>Journal Posted</option><option>Check Duplicate</option><option>Needs Review</option></select><label className="bank-search"><FiSearch/><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search narration, amount..."/></label></div>
       <div className="banking-status-tabs"><button className="active">All ({transactions.length})</button><button onClick={() => setFilter("Unclassified")}>Unclassified ({transactions.filter(x=>x.status==="Unclassified").length})</button><button onClick={() => setFilter("To Post")}>To Post ({transactions.filter(x=>x.status==="To Post").length})</button><button onClick={() => setFilter("Posted")}>Posted ({transactions.filter(x=>x.status==="Posted").length})</button><button onClick={() => setFilter("Journal Posted")}>Journal Posted ({transactions.filter(x=>x.status==="Journal Posted").length})</button><button onClick={() => setFilter("Check Duplicate")}>Check Duplicate ({transactions.filter(x=>x.status==="Check Duplicate").length})</button></div>
       <section className="bank-card"><TransactionTable rows={visibleTransactions} selected={selected} onToggle={toggleSelected} onToggleAll={toggleSelectedMany} onDeleteRow={row=>requestDeleteTransactions([row.id])} deletingIds={deletingIds} onChange={updateTransaction} rememberRule={rememberTransactionRule} editRule={editTransactionRule} removeRule={removeTransactionRule} onPost={postOneTransaction} postingIds={postingIds} ledgers={accountLedgers}/></section>
