@@ -157,7 +157,7 @@ async function findExistingManualBankVouchers(companyId, line, bankLedgerId) {
     .eq("company_id", companyId).eq("voucher_date", line.statement_date)
     .eq("status", "Posted").in("voucher_type", ["Receipt", "Payment", "Journal", "Contra"]);
   if (voucherError) throw voucherError;
-  const candidates = (vouchers || []).filter(v => Math.abs(round2(v.total_debit) - amount) <= 0.01 && Math.abs(round2(v.total_credit) - amount) <= 0.01);
+  const candidates = vouchers || [];
   if (!candidates.length) return { matches: [], incomplete: false };
   const ids = candidates.map(v => v.id);
   const { data: voucherLines, error: linesError } = await supabase.from("accounting_voucher_lines")
@@ -182,7 +182,11 @@ export async function postBankStatementLine(companyId, line) {
   if (error) throw error;
   if (!bank.ledger_id) throw new Error("Bank account has no linked ledger.");
   const duplicateCheck = await findExistingManualBankVouchers(companyId, line, bank.ledger_id);
-  if (duplicateCheck.incomplete) throw new Error("Needs Review: date, description, amount, bank ledger and counterpart ledger are required for duplicate checking.");
+  if (duplicateCheck.incomplete) {
+    const { error: reviewError } = await supabase.from("bank_statement_lines").update({ classification_status: "Needs Review" }).eq("company_id", companyId).eq("id", line.id);
+    if (reviewError) throw reviewError;
+    throw new Error("Needs Review: date, description, amount, bank ledger and counterpart ledger are required for duplicate checking.");
+  }
   if (duplicateCheck.matches.length > 1) {
     const { error: statusError } = await supabase.from("bank_statement_lines").update({ classification_status: "Check Duplicate" }).eq("company_id", companyId).eq("id", line.id);
     if (statusError) throw statusError;
