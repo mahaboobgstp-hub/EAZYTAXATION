@@ -2,20 +2,30 @@
    GLOBAL
 =========================================== */
 
-.landing-page, .landing-page * {
+*{
+
     margin:0;
+
     padding:0;
+
     box-sizing:border-box;
+
 }
 
-.landing-page {
+body{
+
     font-family:Arial, Helvetica, sans-serif;
+
     background:#f7f9fc;
+
     color:#1f2937;
+
 }
 
-.landing-page a {
+a{
+
     text-decoration:none;
+
 }
 
 .landing-page{
@@ -138,7 +148,7 @@
    BUTTONS
 =========================================== */
 
-.landing-page .btn-primary {
+.btn-primary{
 
     background:#2563eb;
 
@@ -160,13 +170,13 @@
 
 }
 
-.landing-page .btn-primary:hover {
+.btn-primary:hover{
 
     background:#1d4ed8;
 
 }
 
-.landing-page .btn-outline{
+.btn-outline{
 
     border:2px solid #2563eb;
 
@@ -296,7 +306,7 @@
 
 }
 
-.landing-page .dot{
+.dot{
 
     width:12px;
 
@@ -306,19 +316,19 @@
 
 }
 
-.landing-page .red{
+.red{
 
     background:#ef4444;
 
 }
 
-.landing-page .yellow{
+.yellow{
 
     background:#f59e0b;
 
 }
 
-.landing-page .green{
+.green{
 
     background:#22c55e;
 
