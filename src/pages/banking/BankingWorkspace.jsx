@@ -23,6 +23,7 @@ const initialTransactions = [
   { id: 6, date: "07 Jul 2026", narration: "Own Account Transfer", ref: "TRF118820", amount: 150000, type: "Contra / Transfer", ledger: "ICICI Current Account", status: "Posted" }
 ];
 const money = value => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2 }).format(Math.abs(Number(value) || 0));
+const balanceMoney = value => (Number(value) < 0 ? "- " : "") + money(value);
 const bankAccounts = [
   { name: "HDFC Current Account", bank: "HDFC Bank", number: "•••• 5678", balance: 4876230, date: "11 Jul 2026", color: "hdfc" },
   { name: "SBI Current Account", bank: "State Bank of India", number: "•••• 9012", balance: 1240560.75, date: "10 Jul 2026", color: "sbi" },
@@ -288,10 +289,10 @@ export default function BankingWorkspace() {
       <section className="bank-balance-summary" aria-label="Bank balance summary">
         <div className="bank-balance-summary-heading"><div><h2>Bank Balance Summary</h2><p>Consolidated across all connected bank accounts and imported transactions</p></div></div>
         <div className="bank-balance-metrics">
-          <Metric icon={<FiArrowDownLeft/>} label="Opening Balance" value={money(bankBalanceSummary.openingBalance)} hint="Bank ledger opening balances" tone="blue"/>
-          <Metric icon={<FiArrowDownLeft/>} label="Total Credits" value={money(bankBalanceSummary.totalCredits)} hint="Imported credit transactions" tone="green"/>
-          <Metric icon={<FiArrowUpRight/>} label="Total Debits" value={money(bankBalanceSummary.totalDebits)} hint="Imported debit transactions" tone="orange"/>
-          <Metric icon={<FiCreditCard/>} label="Calculated Closing Balance" value={money(bankBalanceSummary.closingBalance)} hint="Opening + Credits − Debits" tone="purple"/>
+          <Metric icon={<FiArrowDownLeft/>} label="Opening Balance" value={balanceMoney(bankBalanceSummary.openingBalance)} hint="Bank ledger opening balances" tone="blue"/>
+          <Metric icon={<FiArrowDownLeft/>} label="Total Credits" value={balanceMoney(bankBalanceSummary.totalCredits)} hint="Imported credit transactions" tone="green"/>
+          <Metric icon={<FiArrowUpRight/>} label="Total Debits" value={balanceMoney(bankBalanceSummary.totalDebits)} hint="Imported debit transactions" tone="orange"/>
+          <Metric icon={<FiCreditCard/>} label="Calculated Closing Balance" value={balanceMoney(bankBalanceSummary.closingBalance)} hint="Opening + Credits − Debits" tone="purple"/>
         </div>
       </section>
       <div className="banking-overview-grid">
