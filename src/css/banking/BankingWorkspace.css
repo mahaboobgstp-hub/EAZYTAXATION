@@ -42,3 +42,12 @@
 .bank-column-filter-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap;padding-top:8px;border-top:1px solid #edf0f5}
 .bank-column-filter-actions>span{margin-right:auto;color:#7d879a;font-size:10px}
 @media(max-width:600px){.bank-column-filter-panel{max-width:100%;padding:11px}.bank-column-filter-grid{grid-template-columns:1fr}.bank-column-filter-actions{gap:6px}.bank-column-filter-actions .bank-btn{padding:7px 9px}}
+
+.bank-rule-menu-wrap{position:relative;display:inline-flex;align-items:center}
+.bank-rule-saved-button{gap:6px;white-space:nowrap}
+.bank-rule-saved-button svg{font-size:14px}
+.bank-rule-menu{position:absolute;top:calc(100% + 6px);right:0;z-index:40;min-width:142px;padding:5px;background:#fff;border:1px solid #e2e5ee;border-radius:9px;box-shadow:0 10px 28px #17203324;display:flex;flex-direction:column}
+.bank-rule-menu button{border:0;background:#fff;color:#344054;text-align:left;padding:9px 11px;border-radius:6px;font-size:12px;font-weight:650;cursor:pointer;white-space:nowrap}
+.bank-rule-menu button:hover{background:#f4f1ff;color:var(--bank-purple)}
+.bank-rule-menu button.danger{color:#c0392b}
+.bank-rule-menu button.danger:hover{background:#fff1f0;color:#b42318}
