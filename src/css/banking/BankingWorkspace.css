@@ -65,3 +65,16 @@
 .bank-balance-metrics .bank-metric{box-shadow:none;background:#fbfcff}
 @media(max-width:1100px){.bank-balance-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:700px){.bank-balance-summary{padding:12px}.bank-balance-metrics{gap:9px}.bank-balance-metrics .bank-metric{padding:11px;gap:9px}}
+
+
+/* Safe deletion controls for imported bank statement lines */
+.bank-delete-row{border:1px solid transparent;background:transparent;color:#c0443c;border-radius:6px;padding:6px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+.bank-delete-row svg{font-size:14px}
+.bank-delete-row:hover:not(:disabled){background:#fff1f0;border-color:#ffd4d1;color:#a92f28}
+.bank-delete-row:disabled{opacity:.28;cursor:not-allowed}
+.bank-btn-danger{background:#c83d36;color:#fff;border:1px solid #c83d36}
+.bank-btn-danger:hover:not(:disabled){background:#a92f28;border-color:#a92f28}
+.bank-btn-danger:disabled{opacity:.55;cursor:not-allowed}
+.bank-delete-warning{display:flex;align-items:flex-start;gap:10px;margin-top:18px;padding:13px;border:1px solid #f4d5a5;border-radius:8px;background:#fff9ed;color:#80551a;font-size:12px;line-height:1.55}
+.bank-delete-warning svg{flex:0 0 auto;margin-top:2px;font-size:16px}
+.bank-delete-modal{max-width:520px}
