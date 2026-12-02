@@ -394,24 +394,53 @@ function AccountingWorkspace() {
     </>
   );
 
-  const renderJournal = () => (
-    <>
-      {renderHeader("Journal Voucher", "Record a balanced double-entry accounting transaction.", <button className="btn-secondary" onClick={()=>navigate("/app/chart-of-accounts")}>Manage Ledgers</button>)}
-      <section className="accounting-panel">
-        <div className="accounting-form-grid journal-header-grid">
-          <label>Voucher Type<select value={voucher.voucher_type} onChange={(e)=>setVoucher({...voucher,voucher_type:e.target.value})}>{["Journal","Receipt","Payment","Contra"].map((v)=><option key={v}>{v}</option>)}</select></label>
-          <label>Voucher Date<input type="date" value={voucher.voucher_date} onChange={(e)=>setVoucher({...voucher,voucher_date:e.target.value})}/></label>
-          <label>Reference Number<input value={voucher.reference_number} onChange={(e)=>setVoucher({...voucher,reference_number:e.target.value})} placeholder="External reference"/></label>
-          <label className="full-field">Narration<input value={voucher.narration} onChange={(e)=>setVoucher({...voucher,narration:e.target.value})} placeholder="Enter transaction narration"/></label>
-        </div>
-        <div className="panel-heading journal-lines-heading"><div><h3>Accounting Entry</h3><p>Select ledger accounts and enter debit or credit amounts.</p></div><button className="btn-secondary" onClick={()=>setVoucherLines([...voucherLines,blankLine()])}>＋ Add Row</button></div>
-        <div className="table-scroll"><table className="accounting-table journal-table"><thead><tr><th style={{width:"42px"}}>S.No.</th><th>Particulars (Ledger)</th><th>Debit (₹)</th><th>Credit (₹)</th><th>Narration</th><th></th></tr></thead><tbody>
-          {voucherLines.map((line,index)=><tr key={index}><td>{index+1}</td><td><select value={line.ledger_id} onChange={(e)=>changeLine(index,"ledger_id",e.target.value)}><option value="">Select Ledger</option>{data.ledgers.filter((ledger)=>ledger.is_posting_enabled!==false).map((ledger)=><option key={ledger.id} value={ledger.id}>{ledger.ledger_name}{ledger.ledger_level&&ledger.ledger_level!=="Main Ledger"?" · "+ledger.ledger_level:""}</option>)}</select></td><td><input type="number" min="0" step="0.01" value={line.debit} onChange={(e)=>setVoucherLines((old)=>old.map((row,i)=>i===index?{...row,debit:e.target.value,credit:e.target.value?"":row.credit}:row))}/></td><td><input type="number" min="0" step="0.01" value={line.credit} onChange={(e)=>setVoucherLines((old)=>old.map((row,i)=>i===index?{...row,credit:e.target.value,debit:e.target.value?"":row.debit}:row))}/></td><td><input value={line.line_narration} onChange={(e)=>changeLine(index,"line_narration",e.target.value)} placeholder="Optional"/></td><td><button className="icon-danger" disabled={voucherLines.length<=2} onClick={()=>setVoucherLines((old)=>old.filter((_,i)=>i!==index))}>×</button></td></tr>)}
-        </tbody><tfoot><tr><th colSpan="2">Total</th><th>{money(debitTotal)}</th><th>{money(creditTotal)}</th><th colSpan="2"><span className={"balance-indicator "+(isBalanced?"balanced":"unbalanced")}>{isBalanced?"✓ Balanced":"Not Balanced"}</span></th></tr></tfoot></table></div>
-        <div className="journal-footer"><span className="muted-note">A voucher can only be posted when total debit equals total credit.</span><div><button className="btn-secondary" disabled={busy || !isBalanced || !currentCompanyId} onClick={()=>saveVoucher(false)}>Save as Draft</button><button className="btn-primary" disabled={busy || !isBalanced || !currentCompanyId} onClick={()=>saveVoucher(true)}>{busy?"Processing...":"Post Voucher"}</button></div></div>
-      </section>
-    </>
-  );
+  const renderJournal = () => {
+    const selectedVoucherId = new URLSearchParams(location.search).get("voucher");
+    if (selectedVoucherId) {
+      const selectedVoucher = data.vouchers.find((item) => item.id === selectedVoucherId);
+      const selectedVoucherLines = data.lines
+        .filter((line) => line.voucher_id === selectedVoucherId)
+        .sort((a, b) => Number(a.line_number || 0) - Number(b.line_number || 0));
+      if (!selectedVoucher) {
+        return <>
+          ${renderHeader("Voucher Not Found", "The requested voucher is not available in the selected company.", <button className="btn-secondary" onClick={() => navigate("/app/ledger")}>← Back to Ledger</button>)}
+          <section className="accounting-panel"><div className="empty-cell">This voucher could not be found. It may belong to another company or may no longer be available.</div></section>
+        </>;
+      }
+      const voucherSource = selectedVoucher.source_module === "Bank"
+        ? "Bank statement transaction"
+        : selectedVoucher.source_module || "Manual";
+      return <>
+        ${renderHeader("Original Voucher · " + selectedVoucher.voucher_number, "Review the complete accounting voucher linked to this ledger transaction.", <><button className="btn-secondary" onClick={() => navigate("/app/ledger")}>← Back to Ledger</button><button className="btn-secondary" onClick={() => window.print()}>Export / Print</button></>)}
+        <section className="accounting-panel">
+          <div className="accounting-stat-grid">
+            <div className="accounting-stat"><span>Voucher Number</span><strong>{selectedVoucher.voucher_number}</strong><small>{selectedVoucher.voucher_type || "Journal"}</small></div>
+            <div className="accounting-stat"><span>Voucher Date</span><strong>{selectedVoucher.voucher_date || "—"}</strong><small>Accounting date</small></div>
+            <div className="accounting-stat"><span>Status</span><strong>{selectedVoucher.status || "—"}</strong><small>{voucherSource}</small></div>
+            <div className="accounting-stat"><span>Voucher Total</span><strong>{money(selectedVoucher.total_debit)}</strong><small>Debit and credit totals</small></div>
+          </div>
+          <div className="accounting-form-grid journal-header-grid">
+            <label>Reference Number<input readOnly value={selectedVoucher.reference_number || "—"}/></label>
+            <label>Source Module<input readOnly value={voucherSource}/></label>
+            <label className="full-field">Narration<input readOnly value={selectedVoucher.narration || "—"}/></label>
+            <label className="full-field">Source Record ID<input readOnly value={selectedVoucher.source_record_id || "Not linked to a source record"}/></label>
+          </div>
+          <div className="panel-heading journal-lines-heading"><div><h3>Original Accounting Entry</h3><p>All debit and credit lines belonging to this voucher.</p></div><span className={"status-pill " + String(selectedVoucher.status || "").toLowerCase()}>{selectedVoucher.status}</span></div>
+          <div className="table-scroll"><table className="accounting-table journal-table"><thead><tr><th>S.No.</th><th>Ledger Account</th><th>Debit (₹)</th><th>Credit (₹)</th><th>Narration</th></tr></thead><tbody>
+            {selectedVoucherLines.map((line, index) => {
+              const linkedLedger = data.ledgers.find((item) => item.id === line.ledger_id);
+              return <tr key={line.id}><td>{line.line_number || index + 1}</td><td>{linkedLedger?.ledger_name || "Ledger unavailable"}</td><td>{Number(line.debit) ? money(line.debit) : "—"}</td><td>{Number(line.credit) ? money(line.credit) : "—"}</td><td>{line.line_narration || "—"}</td></tr>;
+            })}
+            {!selectedVoucherLines.length && <tr><td colSpan="5" className="empty-cell">No voucher lines were found for this voucher.</td></tr>}
+          </tbody><tfoot><tr><th colSpan="2">Voucher Total</th><th>{money(selectedVoucher.total_debit)}</th><th>{money(selectedVoucher.total_credit)}</th><th></th></tr></tfoot></table></div>
+          <div className="report-balance-note">This is the original saved voucher. Posted vouchers are protected from direct deletion; use a reversal entry to correct posted accounting history.</div>
+        </section>
+      </>;
+    }
+    return (
+${createView}
+    );
+  };
 
   const downloadLedgerStatement = () => {
     const ledger = data.ledgers.find((item)=>item.id===selectedLedger) || data.ledgers[0];
@@ -444,7 +473,7 @@ function AccountingWorkspace() {
         </div>
         {ledger && <div className="ledger-summary"><span>Ledger Group: <b>{getGroupPath(ledger.group_id)}</b></span><span>Opening Balance: <b>{money(Math.abs(ledgerOpening))} {ledgerOpening<0?"Cr":"Dr"}</b></span></div>}
         <div className="table-scroll"><table className="accounting-table"><thead><tr><th>Date</th><th>Voucher No.</th><th>Particulars</th><th className="align-right">Debit (₹)</th><th className="align-right">Credit (₹)</th><th className="align-right">Balance (₹)</th></tr></thead><tbody>
-          {ledgerLines.map((line)=>{const v=data.vouchers.find((item)=>item.id===line.voucher_id);running += Number(line.debit||0)-Number(line.credit||0);return <tr key={line.id}><td>{v?.voucher_date}</td><td>{v?.voucher_number}</td><td>{line.line_narration||v?.narration||"Accounting entry"}</td><td className="align-right">{Number(line.debit)?money(line.debit):"—"}</td><td className="align-right">{Number(line.credit)?money(line.credit):"—"}</td><td className="align-right">{running<0?"-"+money(Math.abs(running)):money(running)}</td></tr>;})}
+          {ledgerLines.map((line)=>{const v=data.vouchers.find((item)=>item.id===line.voucher_id);running += Number(line.debit||0)-Number(line.credit||0);const openVoucher=()=>{if(v?.id)navigate("/app/journal-voucher?voucher="+encodeURIComponent(v.id));};return <tr key={line.id} onClick={openVoucher} title="Click to open the original voucher" style={{cursor:"pointer"}}><td>{v?.voucher_date}</td><td><button className="text-action" onClick={(event)=>{event.stopPropagation();openVoucher();}}>{v?.voucher_number}</button></td><td><button className="text-action" onClick={(event)=>{event.stopPropagation();openVoucher();}}>{line.line_narration||v?.narration||"Accounting entry"}</button></td><td className="align-right">{Number(line.debit)?money(line.debit):"—"}</td><td className="align-right">{Number(line.credit)?money(line.credit):"—"}</td><td className="align-right">{running<0?"-"+money(Math.abs(running)):money(running)}</td></tr>;})}
           {!ledgerLines.length && <tr><td colSpan="6" className="empty-cell">No posted transactions for this ledger and date range.</td></tr>}
         </tbody></table></div>
       </section>
