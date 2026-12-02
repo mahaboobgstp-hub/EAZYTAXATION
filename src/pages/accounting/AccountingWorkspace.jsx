@@ -12,6 +12,7 @@ import {
 } from "../../services/accountingService";
 import "../../css/accounting/AccountingWorkspace.css";
 import AccountingValidationPanel from "./AccountingValidationPanel";
+import { downloadCustomerStatementPdf } from "../../utils/customerStatementPdf";
 
 const money = (value) => new Intl.NumberFormat("en-IN", {
   style: "currency", currency: "INR", maximumFractionDigits: 2
@@ -412,6 +413,17 @@ function AccountingWorkspace() {
     </>
   );
 
+  const downloadLedgerStatement = () => {
+    const ledger = data.ledgers.find((item)=>item.id===selectedLedger) || data.ledgers[0];
+    if(!ledger){setNotice("Select a ledger before downloading its statement.");return;}
+    try {
+      const result=downloadCustomerStatementPdf({company:currentCompany||{},ledger,fromDate,toDate,vouchers:data.vouchers,lines:data.lines,groups:data.groups});
+      setNotice("Customer statement PDF downloaded successfully. "+result.rowCount+" posted transaction(s) included.");
+    } catch(error) {
+      setError("Unable to generate customer statement: "+(error.message||"Please try again."));
+    }
+  };
+
   const renderLedger = () => {
     const ledger = data.ledgers.find((item)=>item.id===selectedLedger) || data.ledgers[0];
     const ledgerLines = ledger ? postedLines.filter((line)=>line.ledger_id===ledger.id && data.vouchers.find((v)=>v.id===line.voucher_id)?.voucher_date>=fromDate && data.vouchers.find((v)=>v.id===line.voucher_id)?.voucher_date<=toDate).sort((a,b)=>String(data.vouchers.find((v)=>v.id===a.voucher_id)?.voucher_date||"").localeCompare(String(data.vouchers.find((v)=>v.id===b.voucher_id)?.voucher_date||""))) : [];
@@ -423,7 +435,7 @@ function AccountingWorkspace() {
     }).reduce((sum, line) => sum + Number(line.debit||0) - Number(line.credit||0), 0) : 0;
     let running = ledgerOpening + priorMovement;
     return <>
-      {renderHeader("General Ledger", "Account-wise transaction statement with running balance.", <button className="btn-secondary" onClick={()=>window.print()}>Export / Print</button>)}
+      {renderHeader("General Ledger", "Account-wise transaction statement with running balance.", <><button className="btn-secondary" onClick={()=>window.print()}>Export / Print</button><button className="btn-primary" onClick={downloadLedgerStatement}>↓ Download Statement</button></>)}
       <section className="accounting-panel">
         <div className="report-filters">
           <label>Ledger Account<select value={ledger?.id||""} onChange={(e)=>setSelectedLedger(e.target.value)}><option value="">Select ledger</option>{data.ledgers.map((item)=><option key={item.id} value={item.id}>{item.ledger_name}</option>)}</select></label>
