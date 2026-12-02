@@ -403,7 +403,7 @@ function AccountingWorkspace() {
         .sort((a, b) => Number(a.line_number || 0) - Number(b.line_number || 0));
       if (!selectedVoucher) {
         return <>
-          ${renderHeader("Voucher Not Found", "The requested voucher is not available in the selected company.", <button className="btn-secondary" onClick={() => navigate("/app/ledger")}>← Back to Ledger</button>)}
+          {renderHeader("Voucher Not Found", "The requested voucher is not available in the selected company.", <button className="btn-secondary" onClick={() => navigate("/app/ledger")}>← Back to Ledger</button>)}
           <section className="accounting-panel"><div className="empty-cell">This voucher could not be found. It may belong to another company or may no longer be available.</div></section>
         </>;
       }
@@ -411,7 +411,7 @@ function AccountingWorkspace() {
         ? "Bank statement transaction"
         : selectedVoucher.source_module || "Manual";
       return <>
-        ${renderHeader("Original Voucher · " + selectedVoucher.voucher_number, "Review the complete accounting voucher linked to this ledger transaction.", <><button className="btn-secondary" onClick={() => navigate("/app/ledger")}>← Back to Ledger</button><button className="btn-secondary" onClick={() => window.print()}>Export / Print</button></>)}
+        {renderHeader("Original Voucher · " + selectedVoucher.voucher_number, "Review the complete accounting voucher linked to this ledger transaction.", <><button className="btn-secondary" onClick={() => navigate("/app/ledger")}>← Back to Ledger</button><button className="btn-secondary" onClick={() => window.print()}>Export / Print</button></>)}
         <section className="accounting-panel">
           <div className="accounting-stat-grid">
             <div className="accounting-stat"><span>Voucher Number</span><strong>{selectedVoucher.voucher_number}</strong><small>{selectedVoucher.voucher_type || "Journal"}</small></div>
@@ -438,7 +438,22 @@ function AccountingWorkspace() {
       </>;
     }
     return (
-${createView}
+    <>
+      {renderHeader("Journal Voucher", "Record a balanced double-entry accounting transaction.", <button className="btn-secondary" onClick={()=>navigate("/app/chart-of-accounts")}>Manage Ledgers</button>)}
+      <section className="accounting-panel">
+        <div className="accounting-form-grid journal-header-grid">
+          <label>Voucher Type<select value={voucher.voucher_type} onChange={(e)=>setVoucher({...voucher,voucher_type:e.target.value})}>{["Journal","Receipt","Payment","Contra"].map((v)=><option key={v}>{v}</option>)}</select></label>
+          <label>Voucher Date<input type="date" value={voucher.voucher_date} onChange={(e)=>setVoucher({...voucher,voucher_date:e.target.value})}/></label>
+          <label>Reference Number<input value={voucher.reference_number} onChange={(e)=>setVoucher({...voucher,reference_number:e.target.value})} placeholder="External reference"/></label>
+          <label className="full-field">Narration<input value={voucher.narration} onChange={(e)=>setVoucher({...voucher,narration:e.target.value})} placeholder="Enter transaction narration"/></label>
+        </div>
+        <div className="panel-heading journal-lines-heading"><div><h3>Accounting Entry</h3><p>Select ledger accounts and enter debit or credit amounts.</p></div><button className="btn-secondary" onClick={()=>setVoucherLines([...voucherLines,blankLine()])}>＋ Add Row</button></div>
+        <div className="table-scroll"><table className="accounting-table journal-table"><thead><tr><th style={{width:"42px"}}>S.No.</th><th>Particulars (Ledger)</th><th>Debit (₹)</th><th>Credit (₹)</th><th>Narration</th><th></th></tr></thead><tbody>
+          {voucherLines.map((line,index)=><tr key={index}><td>{index+1}</td><td><select value={line.ledger_id} onChange={(e)=>changeLine(index,"ledger_id",e.target.value)}><option value="">Select Ledger</option>{data.ledgers.filter((ledger)=>ledger.is_posting_enabled!==false).map((ledger)=><option key={ledger.id} value={ledger.id}>{ledger.ledger_name}{ledger.ledger_level&&ledger.ledger_level!=="Main Ledger"?" · "+ledger.ledger_level:""}</option>)}</select></td><td><input type="number" min="0" step="0.01" value={line.debit} onChange={(e)=>setVoucherLines((old)=>old.map((row,i)=>i===index?{...row,debit:e.target.value,credit:e.target.value?"":row.credit}:row))}/></td><td><input type="number" min="0" step="0.01" value={line.credit} onChange={(e)=>setVoucherLines((old)=>old.map((row,i)=>i===index?{...row,credit:e.target.value,debit:e.target.value?"":row.debit}:row))}/></td><td><input value={line.line_narration} onChange={(e)=>changeLine(index,"line_narration",e.target.value)} placeholder="Optional"/></td><td><button className="icon-danger" disabled={voucherLines.length<=2} onClick={()=>setVoucherLines((old)=>old.filter((_,i)=>i!==index))}>×</button></td></tr>)}
+        </tbody><tfoot><tr><th colSpan="2">Total</th><th>{money(debitTotal)}</th><th>{money(creditTotal)}</th><th colSpan="2"><span className={"balance-indicator "+(isBalanced?"balanced":"unbalanced")}>{isBalanced?"✓ Balanced":"Not Balanced"}</span></th></tr></tfoot></table></div>
+        <div className="journal-footer"><span className="muted-note">A voucher can only be posted when total debit equals total credit.</span><div><button className="btn-secondary" disabled={busy || !isBalanced || !currentCompanyId} onClick={()=>saveVoucher(false)}>Save as Draft</button><button className="btn-primary" disabled={busy || !isBalanced || !currentCompanyId} onClick={()=>saveVoucher(true)}>{busy?"Processing...":"Post Voucher"}</button></div></div>
+      </section>
+    </>
     );
   };
 
