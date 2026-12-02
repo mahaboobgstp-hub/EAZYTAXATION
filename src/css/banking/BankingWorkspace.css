@@ -37,6 +37,11 @@
 .bank-column-filter-panel-heading button{border:0;background:transparent;color:#778196;cursor:pointer;display:grid;place-items:center;padding:3px}
 .bank-column-filter-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .bank-column-filter-field{display:flex;flex-direction:column;gap:5px;min-width:0}
+.bank-status-filter-list{display:flex;flex-direction:column;gap:9px;padding:2px 1px}
+.bank-status-filter-option{display:flex;align-items:center;gap:9px;min-height:24px;color:#354158;font-size:11px;font-weight:600;cursor:pointer}
+.bank-status-filter-option input{width:15px;height:15px;margin:0;accent-color:#6743d6;cursor:pointer}
+.bank-status-filter-all{padding-bottom:8px;border-bottom:1px solid #edf0f5;font-weight:750}
+
 .bank-column-filter-field span{font-size:10px;font-weight:700;color:#707b90}
 .bank-column-filter-field input,.bank-column-filter-field select{height:34px;min-width:0;width:100%;border:1px solid #dfe3ec;border-radius:6px;background:#fff;padding:0 9px;color:#354158;font-size:11px}
 .bank-column-filter-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap;padding-top:8px;border-top:1px solid #edf0f5}
