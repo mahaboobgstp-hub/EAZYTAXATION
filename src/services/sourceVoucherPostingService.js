@@ -38,7 +38,7 @@ async function requireLedger(companyId, patterns, label) {
 async function postVoucher({ companyId, module, sourceId, type, date, ref, narration, lines }) {
   const debit = round2(lines.reduce((sum, line) => sum + round2(line.debit), 0));
   const credit = round2(lines.reduce((sum, line) => sum + round2(line.credit), 0));
-  if (lines.length < 2 || debit <= 0 || Math.abs(debit - credit) > 0.01) {
+  if (lines.length < 2 || debit <= 0 || Math.abs(debit - credit) > 0.001) {
     throw new Error("Posting rejected: voucher is not balanced (Dr " + debit + " / Cr " + credit + ").");
   }
   const { data, error } = await supabase.rpc("post_accounting_source_voucher", {
@@ -94,7 +94,7 @@ export async function postPurchaseInvoice(companyId, invoice) {
   const debitSum = round2(lines.reduce((sum, line) => sum + round2(line.debit), 0));
   const creditSum = round2(lines.reduce((sum, line) => sum + round2(line.credit), 0));
   const difference = round2(debitSum - creditSum);
-  if (Math.abs(difference) > 0.01) {
+  if (Math.abs(difference) > 0.001) {
     if (Math.abs(difference) > 1) throw new Error("Invoice tax and total differ by more than ₹1.00. Review the invoice totals before posting.");
     const roundOffLedger = await requireLedger(companyId, [/round.?off/i], "Round Off");
     lines.push({ ledger_id: roundOffLedger.id, debit: difference < 0 ? Math.abs(difference) : 0, credit: difference > 0 ? difference : 0, narration: "Purchase invoice rounding adjustment" });
@@ -134,7 +134,7 @@ export async function postSalesInvoice(companyId, invoice) {
   const salesDebitSum = round2(lines.reduce((sum, line) => sum + round2(line.debit), 0));
   const salesCreditSum = round2(lines.reduce((sum, line) => sum + round2(line.credit), 0));
   const salesDifference = round2(salesDebitSum - salesCreditSum);
-  if (Math.abs(salesDifference) > 0.01) {
+  if (Math.abs(salesDifference) > 0.001) {
     if (Math.abs(salesDifference) > 1) throw new Error("Sales invoice tax and total differ by more than ₹1.00. Review invoice totals before posting.");
     const roundOffLedger = await requireLedger(companyId, [/round.?off/i], "Round Off");
     lines.push({ ledger_id: roundOffLedger.id, debit: salesDifference < 0 ? Math.abs(salesDifference) : 0, credit: salesDifference > 0 ? salesDifference : 0, narration: "Sales invoice rounding adjustment" });
