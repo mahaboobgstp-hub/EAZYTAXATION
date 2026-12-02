@@ -108,7 +108,7 @@ export function downloadCustomerStatementPdf({ company = {}, ledger, fromDate, t
   if(!rows.length){
     pdf.setFont("helvetica","italic");pdf.setFontSize(7);pdf.setTextColor(...muted);pdf.text("No posted transactions for the selected statement period.",margin+3,y+5);y+=10;
   }
-  if(y+34>pageH-15){pdf.addPage();pageNo++;y=18;}
+  if(y+34>pageH-15){pdf.addPage();pageNo++;drawHeader();}
   pdf.setFillColor(245,247,251);pdf.setDrawColor(...rule);pdf.roundedRect(margin,y+3,contentW,14,1.5,1.5,"FD");
   pdf.setFont("helvetica","bold");pdf.setFontSize(6);pdf.setTextColor(...muted);pdf.text("CLOSING BALANCE DUE",margin+4,y+8);
   pdf.setFontSize(10);pdf.setTextColor(...navy);pdf.text("₹ "+money(Math.abs(closing))+" "+(closing<0?"Cr":"Dr"),margin+4,y+14);
