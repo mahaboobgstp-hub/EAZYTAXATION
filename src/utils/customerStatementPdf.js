@@ -65,10 +65,10 @@ export function downloadCustomerStatementPdf({ company = {}, ledger, fromDate, t
     y += 27;
     const cardGap=2, cardW=(contentW-cardGap*3)/4, cardY=y, cardH=18;
     const cards=[
-      ["OPENING BALANCE","₹ "+money(Math.abs(opening)),opening<0?"Cr":"Dr",[234,240,248],navy],
-      ["TOTAL DEBITS","₹ "+money(debitTotal),"Invoices / charges",[241,237,255],purple],
-      ["TOTAL CREDITS","₹ "+money(creditTotal),"Receipts / credits",[232,246,240],green],
-      ["CLOSING BALANCE","₹ "+money(Math.abs(closing)),closing<0?"Cr":"Dr",[255,244,232],[166,90,20]]
+      ["OPENING BALANCE","Rs. "+money(Math.abs(opening)),opening<0?"Cr":"Dr",[234,240,248],navy],
+      ["TOTAL SALES","Rs. "+money(debitTotal),"Sales invoices",[241,237,255],purple],
+      ["TOTAL RECEIPTS","Rs. "+money(creditTotal),"Customer receipts",[232,246,240],green],
+      ["CLOSING BALANCE",(closing<0?"-":"")+"Rs. "+money(Math.abs(closing)),closing<0?"Customer advance":"Amount due",[255,244,232],[166,90,20]]
     ];
     cards.forEach((c,i)=>{const x=margin+i*(cardW+cardGap);pdf.setFillColor(...c[3]);pdf.roundedRect(x,cardY,cardW,cardH,1.5,1.5,"F");pdf.setFont("helvetica","bold");pdf.setFontSize(5.2);pdf.setTextColor(...muted);pdf.text(c[0],x+2,cardY+4);pdf.setFontSize(8.1);pdf.setTextColor(...rgb(c[4]));pdf.text(c[1],x+2,cardY+10);pdf.setFont("helvetica","normal");pdf.setFontSize(5.3);pdf.setTextColor(...muted);pdf.text(c[2],x+2,cardY+15);});
     y += cardH + 7;
@@ -96,7 +96,7 @@ export function downloadCustomerStatementPdf({ company = {}, ledger, fromDate, t
     running += amount(line.debit)-amount(line.credit);
     if(index%2===0){pdf.setFillColor(250,251,253);pdf.rect(margin,y,contentW,rowH,"F");}
     pdf.setDrawColor(...rule);pdf.setLineWidth(.12);pdf.line(margin,y+rowH,margin+contentW,y+rowH);
-    const values=[dateLabel(voucher.voucher_date),clean(voucher.voucher_number),clean(line.line_narration||voucher.narration||voucher.voucher_type||"Accounting entry"),amount(line.debit)?money(line.debit):"—",amount(line.credit)?money(line.credit):"—",money(Math.abs(running))+" "+(running<0?"Cr":"Dr")];
+    const values=[dateLabel(voucher.voucher_date),clean(voucher.voucher_number),clean(line.line_narration||voucher.narration||voucher.voucher_type||"Accounting entry"),amount(line.debit)?money(line.debit):"—",amount(line.credit)?money(line.credit):"—",(running<0?"-":"")+money(Math.abs(running))];
     pdf.setFont("helvetica","normal");pdf.setFontSize(5.5);
     pdf.setTextColor(...navy);pdf.text(values[0],xs[0]+1.2,y+3.8);
     pdf.text(pdf.splitTextToSize(values[1],col[1]-2).slice(0,1),xs[1]+1.2,y+3.8);
@@ -112,7 +112,7 @@ export function downloadCustomerStatementPdf({ company = {}, ledger, fromDate, t
   if(y+34>pageH-15){pdf.addPage();pageNo++;drawHeader();}
   pdf.setFillColor(245,247,251);pdf.setDrawColor(...rule);pdf.roundedRect(margin,y+3,contentW,14,1.5,1.5,"FD");
   pdf.setFont("helvetica","bold");pdf.setFontSize(6);pdf.setTextColor(...muted);pdf.text("CLOSING BALANCE DUE",margin+4,y+8);
-  pdf.setFontSize(10);pdf.setTextColor(...navy);pdf.text("₹ "+money(Math.abs(closing))+" "+(closing<0?"Cr":"Dr"),margin+4,y+14);
+  pdf.setFontSize(10);pdf.setTextColor(...navy);pdf.text((closing<0?"-":"")+"Rs. "+money(Math.abs(closing)),margin+4,y+14);
   pdf.setFont("helvetica","normal");pdf.setFontSize(6);pdf.setTextColor(...muted);pdf.text("Based on posted transactions in the selected ledger and period.",margin+contentW-4,y+11,{align:"right"});
   y+=24;
   pdf.setDrawColor(...rule);pdf.line(margin,y,margin+contentW,y);
