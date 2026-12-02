@@ -186,13 +186,13 @@ export async function postBankStatementLine(companyId, line) {
   if (duplicateCheck.matches.length > 1) {
     const { error: statusError } = await supabase.from("bank_statement_lines").update({ classification_status: "Check Duplicate" }).eq("company_id", companyId).eq("id", line.id);
     if (statusError) throw statusError;
-    throw new Error("Check Duplicate: multiple existing vouchers match date, full description, amount and ledger. Verify manually; no voucher was posted.");
+    return { status: "Check Duplicate", voucherId: null };
   }
   if (duplicateCheck.matches.length === 1) {
     const existingVoucher = duplicateCheck.matches[0];
     const { error: matchedError } = await supabase.from("bank_statement_lines").update({ matched_voucher_id: existingVoucher.id, match_status: "Matched", matched_at: new Date().toISOString(), classification_status: "Journal Posted" }).eq("company_id", companyId).eq("id", line.id);
     if (matchedError) throw matchedError;
-    return existingVoucher.id;
+    return { status: "Journal Posted", voucherId: existingVoucher.id };
   }
   const amount = round2(line.amount);
   const isReceipt = line.direction === "Credit";
@@ -202,5 +202,5 @@ export async function postBankStatementLine(companyId, line) {
   const voucherId = await postVoucher({ companyId, module: "Bank", sourceId: line.id, type: isReceipt ? "Receipt" : "Payment", date: line.statement_date, ref: line.reference_number, narration: line.narration, lines });
   const { error: updateError } = await supabase.from("bank_statement_lines").update({ matched_voucher_id: voucherId, match_status: "Matched", matched_at: new Date().toISOString(), classification_status: "Posted" }).eq("company_id", companyId).eq("id", line.id);
   if (updateError) throw updateError;
-  return voucherId;
+  return { status: "Posted", voucherId };
 }
