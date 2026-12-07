@@ -48,7 +48,18 @@ const normalizeItems = (invoiceId, invoiceItems) => invoiceItems.map((item,index
   line_total:Number(item.line_total)||0,remarks:item.remarks||"",purchase_ledger_id:item.purchase_ledger_id||null
 }));
 
+async function ensureUniquePurchaseInvoiceNumber(companyId, invoiceNo, excludeId = null) {
+  const normalized = String(invoiceNo || "").trim();
+  if (!normalized) throw new Error("Enter a purchase invoice number.");
+  let query = supabase.from("purchase_invoices").select("id").eq("company_id", companyId).eq("invoice_no", normalized).eq("is_deleted", false);
+  if (excludeId) query = query.neq("id", excludeId);
+  const { data, error } = await query.limit(1);
+  if (error) throw error;
+  if (data?.length) throw new Error("Purchase invoice number " + normalized + " is already used in this company. Enter a unique number.");
+}
+
 export async function savePurchaseInvoice(invoiceHeader, invoiceItems) {
+  await ensureUniquePurchaseInvoiceNumber(invoiceHeader.company_id, invoiceHeader.invoice_no);
   let header = { ...invoiceHeader };
   const normalizedLines = normalizeItems("pending", invoiceItems);
   if (header.company_id && header.vendor_id) {
@@ -95,6 +106,7 @@ export async function getPurchaseInvoiceItems(invoiceId,companyId) {
 }
 
 export async function updatePurchaseInvoice(invoiceId,invoiceHeader,invoiceItems,companyId) {
+  await ensureUniquePurchaseInvoiceNumber(companyId || invoiceHeader.company_id, invoiceHeader.invoice_no, invoiceId);
   let update=supabase.from("purchase_invoices").update({...invoiceHeader,updated_at:new Date().toISOString()}).eq("id",invoiceId);
   update=scoped(update,companyId);
   const {error:headerError}=await update;if(headerError)throw headerError;

@@ -1,1 +1,21 @@
 /* Purchase invoice layout styles are defined alongside the shared purchase workspace. */
+
+/* Clickable item details and lightbox editor */
+.pi-detail-link {
+  padding: 3px 2px; border: 0; border-bottom: 1px dotted #4267a8; border-radius: 0;
+  color: #2456a6; background: transparent; font: inherit; font-size: inherit; cursor: pointer;
+}
+.pi-detail-link:hover { color:#123b83; border-bottom-style:solid; }
+.pi-detail-modal { z-index:1200; }
+.pi-detail-modal-card {
+  width:min(420px,100%); padding:20px; border:1px solid #e0e7f1; border-radius:14px;
+  background:#fff; box-shadow:0 20px 60px rgba(15,23,42,.22);
+}
+.pi-detail-modal-heading { display:flex; justify-content:space-between; gap:12px; align-items:flex-start; margin-bottom:16px; }
+.pi-detail-modal-heading h3 { margin:0; color:#1b2944; font-size:16px; }
+.pi-detail-modal-heading p { margin:5px 0 0; color:#718096; font-size:12px; }
+.pi-detail-modal-heading button { border:0; background:#f1f4f9; border-radius:7px; width:30px; height:30px; font-size:20px; cursor:pointer; }
+.pi-detail-modal-card > label { display:grid; gap:6px; margin:12px 0; color:#45536b; font-size:12px; font-weight:700; }
+.pi-detail-modal-card input, .pi-detail-modal-card select { width:100%; min-height:42px; box-sizing:border-box; padding:9px 11px; border:1px solid #d8e0ec; border-radius:8px; color:#202b40; background:#fff; font:inherit; }
+.pi-detail-modal-actions { display:flex; justify-content:flex-end; margin-top:18px; }
+.pi-detail-modal-actions button { min-width:90px; padding:9px 16px; border:0; border-radius:8px; background:#1e5bdd; color:#fff; font-weight:700; cursor:pointer; }
