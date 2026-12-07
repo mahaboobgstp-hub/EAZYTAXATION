@@ -99,6 +99,7 @@ const [amountReceived, setAmountReceived] = useState("");
  const [invoiceSettings,
 setInvoiceSettings] =
 useState(null);
+  const [invoiceNumberManuallyEdited, setInvoiceNumberManuallyEdited] = useState(false);
   const [
   companyDetails,
   setCompanyDetails
