@@ -29,7 +29,7 @@ const bankAccounts = [
   { name: "SBI Current Account", bank: "State Bank of India", number: "•••• 9012", balance: 1240560.75, date: "10 Jul 2026", color: "sbi" },
   { name: "ICICI Current Account", bank: "ICICI Bank", number: "•••• 4567", balance: 892130, date: "09 Jul 2026", color: "icici" }
 ];
-const categories = ["Unclassified", "Purchase / Supplier Payment", "Receipt from Customer", "Advances Recovered from Directors", "Advances Paid to Directors", "Payment Reversal", "Expenses", "Bank Charges", "Contra / Transfer", "Loan / EMI", "Salary Payment", "Tax Payment", "Capital / Investment", "Other"];
+const categories = ["Unclassified", "Purchase / Supplier Payment", "Receipt from Customer", "Advances Recovered from Directors", "Advances Paid to Directors", "Payment Reversal", "Secured Loans", "Unsecured Loans", "Expenses", "Bank Charges", "Contra / Transfer", "Loan / EMI", "Salary Payment", "Tax Payment", "Capital / Investment", "Other"];
 
 export default function BankingWorkspace() {
   const { currentCompany } = useCompany();
@@ -197,9 +197,10 @@ export default function BankingWorkspace() {
     if(key==="type"){
       const directorPurpose=value==="Advances Recovered from Directors"||value==="Advances Paid to Directors";
       const isPaymentReversal=value==="Payment Reversal";
-      const expectedDirection=value==="Advances Recovered from Directors"?"credit":value==="Advances Paid to Directors"?"debit":isPaymentReversal?"credit":null;
+      const isLoanReceipt=value==="Secured Loans"||value==="Unsecured Loans";
+      const expectedDirection=value==="Advances Recovered from Directors"?"credit":value==="Advances Paid to Directors"?"debit":(isPaymentReversal||isLoanReceipt)?"credit":null;
       const actualDirection=String(row.raw?.direction||row.direction||"").toLowerCase();
-      if((directorPurpose||isPaymentReversal)&&actualDirection!==expectedDirection){
+      if((directorPurpose||isPaymentReversal||isLoanReceipt)&&actualDirection!==expectedDirection){
         setNotice(value+" requires a bank "+(expectedDirection==="credit"?"credit (receipt)":"debit (payment)")+". This transaction has a bank "+actualDirection+".");
         return;
       }
