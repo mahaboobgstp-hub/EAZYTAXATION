@@ -471,7 +471,6 @@ function AccountingWorkspace() {
   };
 
   const renderLedger = () => {
-    const ledger = data.ledgers.find((item)=>item.id===selectedLedger) || data.ledgers[0];
     const classifyLedgerForFilter = (item) => {
       const partyType = String(item.party_type || "").trim().toLowerCase();
       const groupPath = String(getGroupPath(item.group_id) || "").toLowerCase();
@@ -480,7 +479,7 @@ function AccountingWorkspace() {
       if (partyType === "supplier" || /sundry creditors|accounts payable|trade payables/.test(groupWords)) return "suppliers";
       if (partyType === "bank" || /bank accounts?|cash at bank|cash and bank/.test(groupWords)) return "banks";
       if (/cash in hand|cash accounts?/.test(groupWords)) return "cash";
-      if (/secured loans?|unsecured loans?|borrowings?|loan(s)? and advances/.test(groupWords)) return "loans";
+      if (/secured loans?|unsecured loans?|borrowings?/.test(groupWords)) return "loans";
       const group = data.groups.find((g) => g.id === item.group_id);
       const nature = String(group?.account_nature || "").toLowerCase();
       if (nature === "expense" || /direct expenses|indirect expenses|expenses?/.test(groupWords)) return "expenses";
@@ -492,6 +491,7 @@ function AccountingWorkspace() {
       const searchMatch = !ledgerSearch.trim() || String(item.ledger_name || "").toLowerCase().includes(ledgerSearch.trim().toLowerCase());
       return categoryMatch && searchMatch;
     });
+    const ledger = filteredLedgerOptions.find((item)=>item.id===selectedLedger) || filteredLedgerOptions[0] || null;
     const ledgerLines = ledger ? postedLines.filter((line)=>line.ledger_id===ledger.id && data.vouchers.find((v)=>v.id===line.voucher_id)?.voucher_date>=fromDate && data.vouchers.find((v)=>v.id===line.voucher_id)?.voucher_date<=toDate).sort((a,b)=>String(data.vouchers.find((v)=>v.id===a.voucher_id)?.voucher_date||"").localeCompare(String(data.vouchers.find((v)=>v.id===b.voucher_id)?.voucher_date||""))) : [];
     const ledgerOpening = ledger ? Number(ledger.opening_balance||0) * (ledger.opening_balance_type==="Credit"?-1:1) : 0;
     const priorMovement = ledger ? postedLines.filter((line) => {
