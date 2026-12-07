@@ -92,6 +92,8 @@ function SalesInvoice() {
   const [states, setStates] = useState([]);
   const [sameAsBilling, setSameAsBilling] = useState(true);
   const [printMode, setPrintMode] = useState(false);
+  const [invoiceNumberManuallyEdited, setInvoiceNumberManuallyEdited] = useState(false);
+  const [editingItemDetailsIndex, setEditingItemDetailsIndex] = useState(null);
 
   const [saleType, setSaleType] = useState("CASH");
 const [paymentMode, setPaymentMode] = useState("CASH");
@@ -212,6 +214,7 @@ tax_inclusive: false
       ...prev,
       invoice_no: invoiceNumber || ''
     }));
+    setInvoiceNumberManuallyEdited(false);
 
   } catch (error) {
 
@@ -319,6 +322,7 @@ tax_inclusive: false
   const handleChange = (e) => {
 
     const { name, value } = e.target;
+    if (name === 'invoice_no') setInvoiceNumberManuallyEdited(true);
 
     if (name === 'shipping_state') {
       setFormData(prev => ({ ...prev, shipping_state: value, place_of_supply: value }));
@@ -326,6 +330,7 @@ tax_inclusive: false
     }
 
     if (name === 'invoice_date' && !editingInvoiceId) {
+      setInvoiceNumberManuallyEdited(false);
       setFormData(prev => ({ ...prev, invoice_date: value }));
       if (invoiceSettings?.invoice_auto_numbering !== false) {
         loadInvoiceNumber(currentCompanyId, value);
@@ -550,7 +555,7 @@ const grandTotal = totals.grandTotal;
     }
 
     let invoiceNumber = formData.invoice_no;
-    if (!editingInvoiceId && invoiceSettings?.invoice_auto_numbering !== false) {
+    if (!editingInvoiceId && invoiceSettings?.invoice_auto_numbering !== false && !invoiceNumberManuallyEdited) {
       invoiceNumber = await generateInvoiceNumber(currentCompanyId, formData.invoice_date, true);
       setFormData(prev => ({ ...prev, invoice_no: invoiceNumber }));
     }
@@ -958,10 +963,10 @@ setCustomerDetails(
                   name="invoice_no"
                   value={formData.invoice_no}
                   onChange={handleChange}
-                  readOnly={invoiceSettings?.invoice_auto_numbering !== false}
+                  readOnly={false}
                   required
                 />
-                {invoiceSettings?.invoice_auto_numbering !== false && <span className="invoice-number-badge">AUTO</span>}
+                <span className="invoice-number-badge">{invoiceNumberManuallyEdited ? "CUSTOM" : "AUTO"}</span>
               </span>
             </label>
             <label className="invoice-field invoice-date-field">
@@ -1088,11 +1093,11 @@ setCustomerDetails(
                         {itemsMaster.map(masterItem => <option key={masterItem.id} value={masterItem.item_name} />)}
                       </datalist>
                     </td>
-                    <td><input aria-label="HSN or SAC code" value={item.hsn_sac || ""} onChange={(event) => handleItemChange(index, "hsn_sac", event.target.value)} placeholder="HSN/SAC" /></td>
+                    <td><button type="button" className="invoice-detail-link" onClick={() => setEditingItemDetailsIndex(index)}>{item.hsn_sac || "Add HSN"}</button></td>
                     <td><input aria-label="Quantity" type="number" min="0" step="0.01" value={item.qty} onChange={(event) => handleItemChange(index, "qty", event.target.value)} /></td>
-                    <td><UomDropdown name="unit" value={item.unit} onChange={(event) => handleItemChange(index, "unit", event.target.value)} /></td>
+                    <td><button type="button" className="invoice-detail-link" onClick={() => setEditingItemDetailsIndex(index)}>{item.unit || "Add unit"}</button></td>
                     <td><input aria-label="Rate" type="number" min="0" step="0.01" value={item.rate} onChange={(event) => handleItemChange(index, "rate", event.target.value)} /></td>
-                    <td><GstRateDropdown name="gst_rate" value={item.gst_rate} onChange={(event) => handleItemChange(index, "gst_rate", event.target.value)} /></td>
+                    <td><button type="button" className="invoice-detail-link" onClick={() => setEditingItemDetailsIndex(index)}>{item.gst_rate ?? 0}%</button></td>
                     <td className="invoice-line-amount">₹ {formatAmount(item.amount)}</td>
                     <td><button type="button" className="invoice-remove-item" aria-label={`Remove ${item.item_name || "item"}`} onClick={() => removeRow(index)}>×</button></td>
                   </tr>
@@ -1177,6 +1182,18 @@ setCustomerDetails(
         </aside>
       </div>
 
+
+{editingItemDetailsIndex !== null && items[editingItemDetailsIndex] && (
+  <div className="invoice-detail-modal" role="dialog" aria-modal="true" aria-labelledby="invoice-detail-title">
+    <div className="invoice-detail-modal-card">
+      <div className="invoice-detail-modal-heading"><div><h3 id="invoice-detail-title">Item tax &amp; classification details</h3><p>{items[editingItemDetailsIndex].item_name || `Item ${editingItemDetailsIndex + 1}`}</p></div><button type="button" onClick={() => setEditingItemDetailsIndex(null)} aria-label="Close">×</button></div>
+      <label>HSN / SAC code<input autoFocus value={items[editingItemDetailsIndex].hsn_sac || ""} onChange={e => handleItemChange(editingItemDetailsIndex, "hsn_sac", e.target.value)} placeholder="Enter HSN / SAC" /></label>
+      <label>Unit of measurement<UomDropdown name="unit" value={items[editingItemDetailsIndex].unit || ""} onChange={e => handleItemChange(editingItemDetailsIndex, "unit", e.target.value)} /></label>
+      <label>GST tax rate<GstRateDropdown name="gst_rate" value={items[editingItemDetailsIndex].gst_rate} onChange={e => handleItemChange(editingItemDetailsIndex, "gst_rate", e.target.value)} /></label>
+      <div className="invoice-detail-modal-actions"><button type="button" onClick={() => setEditingItemDetailsIndex(null)}>Done</button></div>
+    </div>
+  </div>
+)}
 
 {
   selectedInvoice &&
