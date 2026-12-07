@@ -460,8 +460,8 @@ function AccountingWorkspace() {
   };
 
   const downloadLedgerStatement = () => {
-    const ledger = data.ledgers.find((item)=>item.id===selectedLedger) || data.ledgers[0];
-    if(!ledger){setNotice("Select a ledger before downloading its statement.");return;}
+    const ledger = data.ledgers.find((item)=>item.id===selectedLedger);
+    if(!ledger){setNotice("Select a ledger from the filtered ledger list before downloading its statement.");return;}
     try {
       const result=downloadCustomerStatementPdf({company:currentCompany||{},ledger,fromDate,toDate,vouchers:data.vouchers,lines:data.lines,groups:data.groups});
       setNotice("Customer statement PDF downloaded successfully. "+result.rowCount+" posted transaction(s) included.");
