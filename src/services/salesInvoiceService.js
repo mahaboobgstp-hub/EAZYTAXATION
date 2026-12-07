@@ -45,7 +45,18 @@ export async function generateInvoiceNumber(companyId, invoiceDate, reserve = fa
   return data;
 }
 
+async function ensureUniqueSalesInvoiceNumber(companyId, invoiceNo, excludeId = null) {
+  const normalized = String(invoiceNo || "").trim();
+  if (!normalized) throw new Error("Enter an invoice number.");
+  let query = supabase.from("sales_invoices").select("id").eq("company_id", companyId).eq("invoice_no", normalized).eq("is_deleted", false);
+  if (excludeId) query = query.neq("id", excludeId);
+  const { data, error } = await query.limit(1);
+  if (error) throw error;
+  if (data?.length) throw new Error("Invoice number " + normalized + " is already used in this company. Enter a unique invoice number.");
+}
+
 export async function saveSalesInvoice(invoiceHeader, invoiceItems) {
+    await ensureUniqueSalesInvoiceNumber(invoiceHeader.company_id, invoiceHeader.invoice_no);
     let header = { ...invoiceHeader };
     if (header.company_id && header.customer_id) {
       const { data: customer, error: customerError } = await supabase.from("customers").select("default_sales_ledger_id,ledger_id").eq("company_id", header.company_id).eq("id", header.customer_id).maybeSingle();
@@ -158,6 +169,7 @@ export async function updateSalesInvoice(
     invoiceHeader,
     invoiceItems
 ) {
+    await ensureUniqueSalesInvoiceNumber(invoiceHeader.company_id, invoiceHeader.invoice_no, invoiceId);
 
     const { error: headerError } =
         await supabase
