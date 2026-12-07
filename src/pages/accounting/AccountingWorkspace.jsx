@@ -53,6 +53,8 @@ function AccountingWorkspace() {
   const [showLedgerForm, setShowLedgerForm] = useState(false);
   const [expanded, setExpanded] = useState({});
   const [selectedLedger, setSelectedLedger] = useState("");
+  const [ledgerCategoryFilter, setLedgerCategoryFilter] = useState("all");
+  const [ledgerSearch, setLedgerSearch] = useState("");
   const [fromDate, setFromDate] = useState(new Date(new Date().getFullYear(), 3, 1).toISOString().slice(0,10));
   const [toDate, setToDate] = useState(today());
   const [groupForm, setGroupForm] = useState({
@@ -458,8 +460,8 @@ function AccountingWorkspace() {
   };
 
   const downloadLedgerStatement = () => {
-    const ledger = data.ledgers.find((item)=>item.id===selectedLedger) || data.ledgers[0];
-    if(!ledger){setNotice("Select a ledger before downloading its statement.");return;}
+    const ledger = data.ledgers.find((item)=>item.id===selectedLedger);
+    if(!ledger){setNotice("Select a ledger from the filtered ledger list before downloading its statement.");return;}
     try {
       const result=downloadCustomerStatementPdf({company:currentCompany||{},ledger,fromDate,toDate,vouchers:data.vouchers,lines:data.lines,groups:data.groups});
       setNotice("Customer statement PDF downloaded successfully. "+result.rowCount+" posted transaction(s) included.");
@@ -469,7 +471,27 @@ function AccountingWorkspace() {
   };
 
   const renderLedger = () => {
-    const ledger = data.ledgers.find((item)=>item.id===selectedLedger) || data.ledgers[0];
+    const classifyLedgerForFilter = (item) => {
+      const partyType = String(item.party_type || "").trim().toLowerCase();
+      const groupPath = String(getGroupPath(item.group_id) || "").toLowerCase();
+      const groupWords = groupPath.replace(/[^a-z0-9]+/g, " ");
+      if (partyType === "customer" || /sundry debtors|accounts receivable|trade receivables/.test(groupWords)) return "customers";
+      if (partyType === "supplier" || /sundry creditors|accounts payable|trade payables/.test(groupWords)) return "suppliers";
+      if (partyType === "bank" || /bank accounts?|cash at bank|cash and bank/.test(groupWords)) return "banks";
+      if (/cash in hand|cash accounts?/.test(groupWords)) return "cash";
+      if (/secured loans?|unsecured loans?|borrowings?/.test(groupWords)) return "loans";
+      const group = data.groups.find((g) => g.id === item.group_id);
+      const nature = String(group?.account_nature || "").toLowerCase();
+      if (nature === "expense" || /direct expenses|indirect expenses|expenses?/.test(groupWords)) return "expenses";
+      if (nature === "income" || /sales accounts?|direct incomes?|indirect incomes?|other income/.test(groupWords)) return "income";
+      return "general";
+    };
+    const filteredLedgerOptions = data.ledgers.filter((item) => {
+      const categoryMatch = ledgerCategoryFilter === "all" || classifyLedgerForFilter(item) === ledgerCategoryFilter;
+      const searchMatch = !ledgerSearch.trim() || String(item.ledger_name || "").toLowerCase().includes(ledgerSearch.trim().toLowerCase());
+      return categoryMatch && searchMatch;
+    });
+    const ledger = filteredLedgerOptions.find((item)=>item.id===selectedLedger) || filteredLedgerOptions[0] || null;
     const ledgerLines = ledger ? postedLines.filter((line)=>line.ledger_id===ledger.id && data.vouchers.find((v)=>v.id===line.voucher_id)?.voucher_date>=fromDate && data.vouchers.find((v)=>v.id===line.voucher_id)?.voucher_date<=toDate).sort((a,b)=>String(data.vouchers.find((v)=>v.id===a.voucher_id)?.voucher_date||"").localeCompare(String(data.vouchers.find((v)=>v.id===b.voucher_id)?.voucher_date||""))) : [];
     const ledgerOpening = ledger ? Number(ledger.opening_balance||0) * (ledger.opening_balance_type==="Credit"?-1:1) : 0;
     const priorMovement = ledger ? postedLines.filter((line) => {
@@ -482,7 +504,9 @@ function AccountingWorkspace() {
       {renderHeader("General Ledger", "Account-wise transaction statement with running balance.", <><button className="btn-secondary" onClick={()=>window.print()}>Export / Print</button><button className="btn-primary" onClick={downloadLedgerStatement}>↓ Download Statement</button></>)}
       <section className="accounting-panel">
         <div className="report-filters">
-          <label>Ledger Account<select value={ledger?.id||""} onChange={(e)=>setSelectedLedger(e.target.value)}><option value="">Select ledger</option>{data.ledgers.map((item)=><option key={item.id} value={item.id}>{item.ledger_name}</option>)}</select></label>
+          <label>Ledger Category<select value={ledgerCategoryFilter} onChange={(e)=>setLedgerCategoryFilter(e.target.value)}><option value="all">All Ledgers</option><option value="customers">Customer Ledgers</option><option value="suppliers">Supplier Ledgers</option><option value="banks">Bank Ledgers</option><option value="cash">Cash Ledgers</option><option value="loans">Loan Ledgers</option><option value="expenses">Expense Ledgers</option><option value="income">Income Ledgers</option><option value="general">General Ledgers</option></select></label>
+          <label>Search Ledger<input type="search" value={ledgerSearch} onChange={(e)=>setLedgerSearch(e.target.value)} placeholder="Type ledger name to search..."/></label>
+          <label>Ledger Account<select value={ledger?.id||""} onChange={(e)=>setSelectedLedger(e.target.value)}><option value="">Select ledger</option>{filteredLedgerOptions.map((item)=><option key={item.id} value={item.id}>{item.ledger_name}</option>)}</select></label>
           <label>From Date<input type="date" value={fromDate} onChange={(e)=>setFromDate(e.target.value)}/></label>
           <label>To Date<input type="date" value={toDate} onChange={(e)=>setToDate(e.target.value)}/></label>
         </div>
