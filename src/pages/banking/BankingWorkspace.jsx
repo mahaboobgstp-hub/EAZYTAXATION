@@ -204,10 +204,6 @@ export default function BankingWorkspace() {
         setNotice(value+" requires a bank "+(expectedDirection==="credit"?"credit (receipt)":"debit (payment)")+". This transaction has a bank "+actualDirection+".");
         return;
       }
-      if(isLoanReceipt&&!row.ledgerId){
-        setNotice("For "+value+", select the corresponding loan liability ledger (secured loan or unsecured loan) as the accounting mapping.");
-        return;
-      }
       if(isPaymentReversal&&!row.ledgerId){
         setNotice("For Payment Reversal, select the same expense, supplier, or payable ledger that was credited by the original payment. The reversal must reverse the original counterpart.");
         return;
