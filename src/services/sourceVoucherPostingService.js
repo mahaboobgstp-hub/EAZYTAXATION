@@ -178,6 +178,12 @@ export async function postBankStatementLine(companyId, line) {
   if (line.matched_voucher_id) return line.matched_voucher_id;
   if (!line.ledger_id) throw new Error("Categorize the bank transaction to a counterpart ledger first.");
   const directorPurpose=String(line.category||"");
+  if(directorPurpose==="Payment Reversal"&&String(line.direction||"").toLowerCase()!=="credit"){
+    throw new Error("Payment Reversal can only be posted from a bank credit transaction.");
+  }
+  if(directorPurpose==="Payment Reversal"&&!line.ledger_id){
+    throw new Error("Select the original payment's counterpart ledger to reverse the failed payment correctly.");
+  }
   if(directorPurpose==="Advances Recovered from Directors"&&String(line.direction||"").toLowerCase()!=="credit"){
     throw new Error("Advances Recovered from Directors can only be posted from a bank credit transaction.");
   }
