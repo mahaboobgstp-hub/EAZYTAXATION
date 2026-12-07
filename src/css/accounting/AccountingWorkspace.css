@@ -94,3 +94,19 @@
 .chart-footnote{font-size:10px;color:#94a3b8;margin-top:10px}
 
 .ac-validation-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:10px;margin-top:14px}.ac-validation-grid>div{border:1px solid #e2e8f0;border-radius:9px;padding:10px;background:#f8fafc;display:flex;flex-direction:column;gap:5px}.ac-validation-grid span{font-size:11px;color:#64748b}.ac-validation-grid strong{font-size:18px;color:#172b48}.validation-ok{color:#177443;font-weight:600;font-size:13px}.validation-error{color:#b42318;font-weight:600;font-size:13px}.ac-bulk-post{margin:12px 0}.ac-bulk-post button{padding:10px 14px;border-radius:8px;border:0;background:#145ce5;color:white;font-weight:700}.ac-bulk-post button:disabled{opacity:.45}
+
+
+/* Controlled journal actions */
+.accounting-page-heading .btn-danger {
+  background: #b42318;
+  color: #fff;
+  border: 1px solid #b42318;
+  border-radius: 8px;
+  padding: 10px 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.accounting-page-heading .btn-danger:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
