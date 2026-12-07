@@ -29,7 +29,7 @@ const bankAccounts = [
   { name: "SBI Current Account", bank: "State Bank of India", number: "•••• 9012", balance: 1240560.75, date: "10 Jul 2026", color: "sbi" },
   { name: "ICICI Current Account", bank: "ICICI Bank", number: "•••• 4567", balance: 892130, date: "09 Jul 2026", color: "icici" }
 ];
-const categories = ["Unclassified", "Purchase / Supplier Payment", "Receipt from Customer", "Expenses", "Bank Charges", "Contra / Transfer", "Loan / EMI", "Salary Payment", "Tax Payment", "Capital / Investment", "Other"];
+const categories = ["Unclassified", "Purchase / Supplier Payment", "Receipt from Customer", "Advances Recovered from Directors", "Advances Paid to Directors", "Expenses", "Bank Charges", "Contra / Transfer", "Loan / EMI", "Salary Payment", "Tax Payment", "Capital / Investment", "Other"];
 
 export default function BankingWorkspace() {
   const { currentCompany } = useCompany();
@@ -102,7 +102,7 @@ export default function BankingWorkspace() {
     else { let intelligenceContext=null; try { intelligenceContext=await loadTransactionIntelligence(companyId); } catch(intelligenceError) { console.warn("SYD transaction intelligence unavailable:",intelligenceError.message); } setTransactions((lines||[]).map(line=>{ const tx={id:line.id,accountId:line.bank_account_id,date:line.statement_date,narration:line.narration||"",description:line.narration||"",reference:line.reference_number||"",ref:line.reference_number||"",amount:(line.direction==="Debit"?-1:1)*Number(line.amount||0),direction:line.direction==="Debit"?"debit":"credit",partyName:line.party_name||"",gstin:line.gstin||"",type:line.category||"Unclassified",ledger:line.ledger_name||"",ledgerId:line.ledger_id||"",status:line.classification_status||"Unclassified",raw:line}; const intelligence=intelligenceContext?classifySYDTransaction(tx,intelligenceContext):null; const alreadyPosted=["Posted","Journal Posted"].includes(line.classification_status); return {...tx,intelligence,...(!alreadyPosted&&intelligence?.autoApply&&intelligence.ledger?{ledgerId:intelligence.ledger.id,ledger:intelligence.ledger.ledger_name,type:intelligence.type,status:"To Post"}:{})}; })); }
   };
   useEffect(()=>{loadBankingData();},[companyId]);
-  useEffect(()=>{if(!companyId)return;const pending=transactions.filter(row=>row.intelligence?.autoPost&&row.status==="To Post"&&row.ledgerId&&!autoPostingIds.includes(row.id));if(!pending.length)return;setAutoPostingIds(ids=>[...ids,...pending.map(row=>row.id)]);(async()=>{for(const row of pending){try{const result=await postBankStatementLine(companyId,{id:row.id,bank_account_id:row.accountId||row.raw.bank_account_id,statement_date:row.date||row.raw.statement_date,reference_number:row.reference||row.raw.reference_number,narration:row.narration||row.description,amount:row.raw.amount,direction:row.raw.direction,ledger_id:row.ledgerId,matched_voucher_id:row.raw.matched_voucher_id});const status=result?.status||"Posted";setTransactions(list=>list.map(item=>item.id===row.id?{...item,status,raw:{...item.raw,matched_voucher_id:result?.voucherId||item.raw.matched_voucher_id}}:item));}catch(error){setTransactions(list=>list.map(item=>item.id===row.id?{...item,status:"Needs Review"}:item));setNotice("Auto-Post stopped for "+(row.narration||row.id)+": "+error.message);}}})();},[companyId,transactions,autoPostingIds]);
+  useEffect(()=>{if(!companyId)return;const pending=transactions.filter(row=>row.intelligence?.autoPost&&row.status==="To Post"&&row.ledgerId&&!autoPostingIds.includes(row.id));if(!pending.length)return;setAutoPostingIds(ids=>[...ids,...pending.map(row=>row.id)]);(async()=>{for(const row of pending){try{const result=await postBankStatementLine(companyId,{id:row.id,bank_account_id:row.accountId||row.raw.bank_account_id,statement_date:row.date||row.raw.statement_date,reference_number:row.reference||row.raw.reference_number,narration:row.narration||row.description,amount:row.raw.amount,direction:row.raw.direction,category:row.type,ledger_id:row.ledgerId,matched_voucher_id:row.raw.matched_voucher_id});const status=result?.status||"Posted";setTransactions(list=>list.map(item=>item.id===row.id?{...item,status,raw:{...item.raw,matched_voucher_id:result?.voucherId||item.raw.matched_voucher_id}}:item));}catch(error){setTransactions(list=>list.map(item=>item.id===row.id?{...item,status:"Needs Review"}:item));setNotice("Auto-Post stopped for "+(row.narration||row.id)+": "+error.message);}}})();},[companyId,transactions,autoPostingIds]);
   useEffect(()=>{if(!companyId)return;supabase.from("chart_of_accounts").select("id,ledger_name,ledger_code,opening_balance,opening_balance_type").eq("company_id",companyId).eq("is_active",true).order("ledger_name").then(({data,error})=>{if(error)setNotice(error.message);else setAccountLedgers(data||[]);});},[companyId]);
   const saveBankAccount = async (e) => { e.preventDefault(); if(!companyId || !accountForm.bank_name.trim()) return; setAccountSaving(true); try {
     const {data:gr,error:ge}=await supabase.from("account_groups").select("id").eq("company_id",companyId).eq("group_name","Bank Accounts").limit(1); if(ge)throw ge; let groupId=gr?.[0]?.id;
@@ -192,15 +192,33 @@ export default function BankingWorkspace() {
   const selectedPostableCount = transactions.filter(row => selected.includes(row.id) && !["Posted","Journal Posted","Check Duplicate","Needs Review"].includes(row.status) && !row.raw?.matched_voucher_id).length;
 
   const updateTransaction = async (id,key,value) => {
-    setTransactions(rows=>rows.map(row=>row.id===id?{...row,[key]:value}:row));
+    const row=transactions.find(item=>item.id===id);
+    if(!row)return;
     if(key==="type"){
-      const {error}=await supabase.from("bank_statement_lines").update({category:value,classification_status:value==="Unclassified"?"Unclassified":"To Post"}).eq("id",id).eq("company_id",companyId);
-      if(error)setNotice("Category save failed: "+error.message);
+      const directorPurpose=value==="Advances Recovered from Directors"||value==="Advances Paid to Directors";
+      const expectedDirection=value==="Advances Recovered from Directors"?"credit":value==="Advances Paid to Directors"?"debit":null;
+      const actualDirection=String(row.raw?.direction||row.direction||"").toLowerCase();
+      if(directorPurpose&&actualDirection!==expectedDirection){
+        setNotice(value+" requires a bank "+(expectedDirection==="credit"?"credit (receipt)":"debit (payment)")+". This transaction has a bank "+actualDirection+".");
+        return;
+      }
+      const directorLedger=directorPurpose?accountLedgers.find(item=>String(item.ledger_code||"")==="1102"||String(item.ledger_name||"").trim().toLowerCase()==="advance to directors"):null;
+      if(directorPurpose&&!directorLedger){
+        setNotice("Advance to Directors ledger (code 1102) is missing or inactive. Refresh Chart of Accounts before classifying.");
+        return;
+      }
+      const patch={category:value,classification_status:value==="Unclassified"?"Unclassified":"To Post"};
+      if(directorPurpose){patch.ledger_id=directorLedger.id;patch.ledger_name=directorLedger.ledger_name;}
+      const {error}=await supabase.from("bank_statement_lines").update(patch).eq("id",id).eq("company_id",companyId);
+      if(error){setNotice("Category save failed: "+error.message);return;}
+      setTransactions(rows=>rows.map(item=>item.id===id?{...item,type:value,...(directorPurpose?{ledgerId:directorLedger.id,ledger:directorLedger.ledger_name}:{}),status:patch.classification_status,raw:{...item.raw,...patch}}:item));
+      return;
     }
     if(key==="ledgerId"){
       const ledger=accountLedgers.find(x=>x.id===value);
       const {error}=await supabase.from("bank_statement_lines").update({ledger_id:value||null,ledger_name:ledger?.ledger_name||null,classification_status:value?"To Post":"Unclassified"}).eq("id",id).eq("company_id",companyId);
-      if(error)setNotice("Ledger mapping save failed: "+error.message);
+      if(error){setNotice("Ledger mapping save failed: "+error.message);return;}
+      setTransactions(rows=>rows.map(item=>item.id===id?{...item,ledgerId:value,ledger:ledger?.ledger_name||"",status:value?"To Post":"Unclassified",raw:{...item.raw,ledger_id:value||null,ledger_name:ledger?.ledger_name||null}}:item));
     }
   };
   const postSelected = async () => {
@@ -210,7 +228,7 @@ export default function BankingWorkspace() {
     let posted = 0, journalPosted = 0, checkDuplicates = 0, failures = [];
     for (const row of selectedRows) {
       try {
-        const result = await postBankStatementLine(companyId, { id: row.id, bank_account_id: row.accountId || row.raw.bank_account_id, statement_date: row.date || row.raw.statement_date, reference_number: row.reference || row.raw.reference_number, narration: row.narration || row.description, amount: row.raw.amount, direction: row.raw.direction, ledger_id: row.ledgerId || row.raw.ledger_id, matched_voucher_id: row.raw.matched_voucher_id });
+        const result = await postBankStatementLine(companyId, { id: row.id, bank_account_id: row.accountId || row.raw.bank_account_id, statement_date: row.date || row.raw.statement_date, reference_number: row.reference || row.raw.reference_number, narration: row.narration || row.description, amount: row.raw.amount, direction: row.raw.direction, category: row.type, ledger_id: row.ledgerId || row.raw.ledger_id, matched_voucher_id: row.raw.matched_voucher_id });
         if (result?.status === "Journal Posted") journalPosted++;
         else if (result?.status === "Check Duplicate") checkDuplicates++;
         else posted++;
@@ -409,7 +427,7 @@ export default function BankingWorkspace() {
     if(!companyId||!row.ledgerId||row.status!=="To Post"||postingIds.includes(row.id))return;
     setPostingIds(ids=>[...ids,row.id]);
     try {
-      const result=await postBankStatementLine(companyId,{id:row.id,bank_account_id:row.accountId||row.raw.bank_account_id,statement_date:row.date||row.raw.statement_date,reference_number:row.reference||row.raw.reference_number,narration:row.narration||row.description,amount:row.raw.amount,direction:row.raw.direction,ledger_id:row.ledgerId||row.raw.ledger_id,matched_voucher_id:row.raw.matched_voucher_id});
+      const result=await postBankStatementLine(companyId,{id:row.id,bank_account_id:row.accountId||row.raw.bank_account_id,statement_date:row.date||row.raw.statement_date,reference_number:row.reference||row.raw.reference_number,narration:row.narration||row.description,amount:row.raw.amount,direction:row.raw.direction,category:row.type,ledger_id:row.ledgerId||row.raw.ledger_id,matched_voucher_id:row.raw.matched_voucher_id});
       if(result?.status==="Check Duplicate"){setNotice("Posting stopped: multiple possible existing vouchers were found. Review this transaction in Check Duplicate.");await loadBankingData();return;}
       if(result?.status==="Needs Review"){setNotice("Posting stopped: transaction requires review before it can be posted.");await loadBankingData();return;}
       const voucherId=result?.voucherId||result;
