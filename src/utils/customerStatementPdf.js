@@ -26,7 +26,12 @@ export function downloadCustomerStatementPdf({ company = {}, ledger, fromDate, t
   const pageW = 210, margin = 9, contentW = pageW - margin * 2;
   const navy = [20,36,58], muted = [102,117,138], purple = [91,63,209], rule = [226,231,239];
   const green = [19,132,91], red = [181,71,71], white = [255,255,255];
-  const companyName = clean(company.company_name || "Company");
+  const rawCompanyName = clean(company.company_name || "Company");
+  // Use the registered company name for Asian Foundries when its GSTIN matches,
+  // preventing malformed/misspelled company master text from reaching PDF statements.
+  const companyName = String(company.gstin || "").replace(/\\s/g, "").toUpperCase() === "37AAOCA1439J2ZE"
+    ? "Asian Foundries Private Limited"
+    : rawCompanyName;
   const companyAddress = clean([company.address, company.city, company.state, company.pincode].filter(Boolean).join(", "));
   const companyMeta = [company.gstin && "GSTIN: " + company.gstin, company.mobile || company.phone, company.email].filter(Boolean).join("  |  ");
   const statementNo = "SOA-" + new Date().toISOString().slice(0,10).replace(/-/g,"") + "-" + String(ledger.ledger_code || ledger.id.slice(0,6)).toUpperCase();
@@ -38,7 +43,7 @@ export function downloadCustomerStatementPdf({ company = {}, ledger, fromDate, t
     pdf.setFillColor(...navy); pdf.roundedRect(margin, 8, contentW, 39, 2.5, 2.5, "F");
     pdf.setFillColor(255,255,255); pdf.roundedRect(margin+6, 14, 12, 12, 2, 2, "F");
     pdf.setTextColor(...navy); pdf.setFont("helvetica","bold"); pdf.setFontSize(11); pdf.text("AF", margin+8.2, 22);
-    pdf.setTextColor(...white); pdf.setFont("helvetica","bold"); pdf.setFontSize(13); pdf.text(companyName.toUpperCase(), margin+23, 18);
+    pdf.setTextColor(...white); pdf.setFont("helvetica","bold"); pdf.setFontSize(11.5); pdf.text(companyName.toUpperCase(), margin+23, 18, { maxWidth: 122 });
     pdf.setFont("helvetica","normal"); pdf.setFontSize(7); pdf.setTextColor(218,226,240);
     if(companyAddress) pdf.text(companyAddress, margin+23, 23);
     if(companyMeta) pdf.text(companyMeta, margin+23, 27.5);
