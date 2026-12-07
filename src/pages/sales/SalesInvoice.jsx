@@ -99,6 +99,7 @@ const [amountReceived, setAmountReceived] = useState("");
  const [invoiceSettings,
 setInvoiceSettings] =
 useState(null);
+  const [invoiceNumberManuallyEdited, setInvoiceNumberManuallyEdited] = useState(false);
   const [
   companyDetails,
   setCompanyDetails
@@ -212,6 +213,7 @@ tax_inclusive: false
       ...prev,
       invoice_no: invoiceNumber || ''
     }));
+    setInvoiceNumberManuallyEdited(false);
 
   } catch (error) {
 
@@ -322,6 +324,12 @@ tax_inclusive: false
 
     if (name === 'shipping_state') {
       setFormData(prev => ({ ...prev, shipping_state: value, place_of_supply: value }));
+      return;
+    }
+
+    if (name === 'invoice_no') {
+      setInvoiceNumberManuallyEdited(true);
+      setFormData(prev => ({ ...prev, invoice_no: value }));
       return;
     }
 
@@ -549,8 +557,14 @@ const grandTotal = totals.grandTotal;
       return;
     }
 
-    let invoiceNumber = formData.invoice_no;
-    if (!editingInvoiceId && invoiceSettings?.invoice_auto_numbering !== false) {
+    let invoiceNumber = String(formData.invoice_no || "").trim();
+    if (!invoiceNumber) {
+      alert("Enter an invoice number before saving.");
+      return;
+    }
+    // Reserve the automatic sequence only when the prefilled number was left unchanged.
+    // A manually entered invoice number must never consume or advance that sequence.
+    if (!editingInvoiceId && invoiceSettings?.invoice_auto_numbering !== false && !invoiceNumberManuallyEdited) {
       invoiceNumber = await generateInvoiceNumber(currentCompanyId, formData.invoice_date, true);
       setFormData(prev => ({ ...prev, invoice_no: invoiceNumber }));
     }
@@ -671,6 +685,7 @@ const grandTotal = totals.grandTotal;
       setEditingInvoiceId(
         null
       );
+      setInvoiceNumberManuallyEdited(false);
       setSaleType("CASH");
       setSameAsBilling(true);
       setTaxInclusive(false);
@@ -958,10 +973,11 @@ setCustomerDetails(
                   name="invoice_no"
                   value={formData.invoice_no}
                   onChange={handleChange}
-                  readOnly={invoiceSettings?.invoice_auto_numbering !== false}
+                  readOnly={false}
+                  aria-label="Invoice number (automatically suggested, editable)"
                   required
                 />
-                {invoiceSettings?.invoice_auto_numbering !== false && <span className="invoice-number-badge">AUTO</span>}
+                {invoiceSettings?.invoice_auto_numbering !== false && <span className="invoice-number-badge">AUTO · EDITABLE</span>}
               </span>
             </label>
             <label className="invoice-field invoice-date-field">
