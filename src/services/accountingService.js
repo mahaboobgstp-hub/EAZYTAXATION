@@ -100,3 +100,27 @@ export async function postVoucher(companyId, voucherId) {
   if (error) throw error;
   return data;
 }
+
+
+export async function deleteDraftJournal(companyId, voucherId) {
+  const id = requireCompany(companyId);
+  const { data, error } = await supabase.rpc("delete_draft_accounting_journal", {
+    p_company_id: id,
+    p_voucher_id: voucherId
+  });
+  if (error) throw error;
+  return data;
+}
+
+export async function reversePostedJournal(companyId, voucherId, reason) {
+  const id = requireCompany(companyId);
+  const cleanReason = String(reason || "").trim();
+  if (!cleanReason) throw new Error("Enter a reason for reversing this journal.");
+  const { data, error } = await supabase.rpc("reverse_posted_accounting_journal", {
+    p_company_id: id,
+    p_voucher_id: voucherId,
+    p_reason: cleanReason
+  });
+  if (error) throw error;
+  return data;
+}

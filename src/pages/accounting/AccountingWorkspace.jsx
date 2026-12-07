@@ -8,7 +8,9 @@ import {
   createLedger,
   createVoucher,
   getAccountingData,
-  postVoucher
+  postVoucher,
+  deleteDraftJournal,
+  reversePostedJournal
 } from "../../services/accountingService";
 import "../../css/accounting/AccountingWorkspace.css";
 import AccountingValidationPanel from "./AccountingValidationPanel";
@@ -410,8 +412,26 @@ function AccountingWorkspace() {
       const voucherSource = selectedVoucher.source_module === "Bank"
         ? "Bank statement transaction"
         : selectedVoucher.source_module || "Manual";
+      const isManualJournal = selectedVoucher.voucher_type === "Journal" && selectedVoucher.source_module === "Manual";
+      const canDeleteDraft = isManualJournal && selectedVoucher.status === "Draft";
+      const canReversePosted = isManualJournal && selectedVoucher.status === "Posted" && !selectedVoucher.reversed_voucher_id;
+      const handleDeleteDraft = async () => {
+        if (!window.confirm("Delete draft " + selectedVoucher.voucher_number + "? This permanently removes this unposted journal and its draft lines.")) return;
+        try { setBusy(true); setError(""); await deleteDraftJournal(currentCompanyId, selectedVoucher.id); setNotice("Draft journal deleted."); navigate("/app/journal-voucher"); await load(); }
+        catch (err) { setError(err.message || "Unable to delete draft journal."); }
+        finally { setBusy(false); }
+      };
+      const handleReverseJournal = async () => {
+        const reason = window.prompt("Enter the reason for reversing " + selectedVoucher.voucher_number + ":");
+        if (reason === null) return;
+        if (!reason.trim()) { setError("A reversal reason is required."); return; }
+        if (!window.confirm("Create and post an exact opposite journal for " + selectedVoucher.voucher_number + "?")) return;
+        try { setBusy(true); setError(""); const result = await reversePostedJournal(currentCompanyId, selectedVoucher.id, reason); setNotice("Reversal posted successfully. Reversal voucher: " + (result?.voucher_number || result?.reversal_voucher_number || "created")); await load(); }
+        catch (err) { setError(err.message || "Unable to reverse journal."); }
+        finally { setBusy(false); }
+      };
       return <>
-        {renderHeader("Original Voucher · " + selectedVoucher.voucher_number, "Review the complete accounting voucher linked to this ledger transaction.", <><button className="btn-secondary" onClick={() => navigate("/app/ledger")}>← Back to Ledger</button><button className="btn-secondary" onClick={() => window.print()}>Export / Print</button></>)}
+        {renderHeader("Journal Voucher · " + selectedVoucher.voucher_number, "Review the complete accounting voucher and its controlled actions.", <><button className="btn-secondary" onClick={() => navigate("/app/ledger")}>← Back to Ledger</button><button className="btn-secondary" onClick={() => window.print()}>Export / Print</button>{canDeleteDraft && <button className="btn-danger" disabled={busy} onClick={handleDeleteDraft}>Delete Draft</button>}{canReversePosted && <button className="btn-danger" disabled={busy} onClick={handleReverseJournal}>Reverse Entry</button>}{isManualJournal && selectedVoucher.reversed_voucher_id && <span className="status-pill reversed">Already Reversed</span>}</>)}
         <section className="accounting-panel">
           <div className="accounting-stat-grid">
             <div className="accounting-stat"><span>Voucher Number</span><strong>{selectedVoucher.voucher_number}</strong><small>{selectedVoucher.voucher_type || "Journal"}</small></div>
