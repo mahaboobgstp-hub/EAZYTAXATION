@@ -177,6 +177,20 @@ export async function postBankStatementLine(companyId, line) {
   if (!companyId || !line?.id) throw new Error("Company and bank transaction are required.");
   if (line.matched_voucher_id) return line.matched_voucher_id;
   if (!line.ledger_id) throw new Error("Categorize the bank transaction to a counterpart ledger first.");
+  const directorPurpose=String(line.category||"");
+  if(directorPurpose==="Advances Recovered from Directors"&&String(line.direction||"").toLowerCase()!=="credit"){
+    throw new Error("Advances Recovered from Directors can only be posted from a bank credit transaction.");
+  }
+  if(directorPurpose==="Advances Paid to Directors"&&String(line.direction||"").toLowerCase()!=="debit"){
+    throw new Error("Advances Paid to Directors can only be posted from a bank debit transaction.");
+  }
+  if(directorPurpose==="Advances Recovered from Directors"||directorPurpose==="Advances Paid to Directors"){
+    const {data:directorLedger,error:directorLedgerError}=await supabase.from("chart_of_accounts").select("id,ledger_name,ledger_code").eq("company_id",companyId).eq("id",line.ledger_id).eq("is_active",true).maybeSingle();
+    if(directorLedgerError)throw directorLedgerError;
+    if(!directorLedger||String(directorLedger.ledger_code||"")!=="1102"||String(directorLedger.ledger_name||"").trim().toLowerCase()!=="advance to directors"){
+      throw new Error("Director advance purposes must be mapped to the active Advance to Directors ledger (code 1102).");
+    }
+  }
   const { data: bank, error } = await supabase.from("bank_account_profiles").select("ledger_id,bank_name")
     .eq("company_id", companyId).eq("id", line.bank_account_id).single();
   if (error) throw error;
