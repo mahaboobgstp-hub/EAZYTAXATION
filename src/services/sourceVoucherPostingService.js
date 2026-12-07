@@ -178,6 +178,13 @@ export async function postBankStatementLine(companyId, line) {
   if (line.matched_voucher_id) return line.matched_voucher_id;
   if (!line.ledger_id) throw new Error("Categorize the bank transaction to a counterpart ledger first.");
   const directorPurpose=String(line.category||"");
+  const loanReceiptPurpose=directorPurpose==="Secured Loans"||directorPurpose==="Unsecured Loans";
+  if(loanReceiptPurpose&&String(line.direction||"").toLowerCase()!=="credit"){
+    throw new Error(directorPurpose+" can only be posted from a bank credit (loan receipt) transaction.");
+  }
+  if(loanReceiptPurpose&&!line.ledger_id){
+    throw new Error("Select the corresponding "+(directorPurpose==="Secured Loans"?"secured":"unsecured")+" loan liability ledger before posting this loan receipt.");
+  }
   if(directorPurpose==="Payment Reversal"&&String(line.direction||"").toLowerCase()!=="credit"){
     throw new Error("Payment Reversal can only be posted from a bank credit transaction.");
   }
