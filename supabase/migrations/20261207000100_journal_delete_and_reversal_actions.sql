@@ -14,7 +14,10 @@ alter table public.accounting_voucher_action_audit enable row level security;
 drop policy if exists "Company users read voucher action audit" on public.accounting_voucher_action_audit;
 create policy "Company users read voucher action audit" on public.accounting_voucher_action_audit
 for select using (exists(select 1 from public.companies c where c.id=company_id and c.owner_user_id=auth.uid()));
-grant select on public.accounting_voucher_action_audit to authenticated;
+grant select, insert on public.accounting_voucher_action_audit to authenticated;
+drop policy if exists "Company users insert voucher action audit" on public.accounting_voucher_action_audit;
+create policy "Company users insert voucher action audit" on public.accounting_voucher_action_audit
+for insert with check (exists(select 1 from public.companies c where c.id=company_id and c.owner_user_id=auth.uid()));
 
 -- Permit only the one-time reversal link to be added to a posted voucher.
 create or replace function public.prevent_posted_accounting_mutation()
